@@ -51,7 +51,7 @@ export class Store {
     this.notify();
   }
 
-  setActiveBed(bedId) {
+  async setActiveBed(bedId) {
     this.state.activeBedId = bedId;
     this.persist();
   }

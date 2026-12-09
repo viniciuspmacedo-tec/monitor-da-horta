@@ -1,74 +1,40 @@
-import { db, isConfigured } from "../config/firebase.js";
-import { doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+const STORAGE_KEY = "horta_metro_quadrado_state_v1";
 
-const LOCAL_KEY = "horta_m2_data_v1";
-
-export class StorageService {
-  constructor() {
-    this.userId = null;
-  }
-
-  setUserId(uid) {
-    this.userId = uid;
+export class LocalStorageService {
+  constructor(key = STORAGE_KEY) {
+    this.key = key;
   }
 
   async load() {
-    if (isConfigured && this.userId && db) {
-      try {
-        const ref = doc(db, "hortas", this.userId);
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          const data = snap.data();
-          localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
-          return data;
-        }
-      } catch (err) {
-        console.warn("Falha ao ler do Firestore, usando cache local:", err);
-      }
-    }
+    try {
+      const raw = window.localStorage.getItem(this.key);
+      if (!raw) return null;
 
-    const raw = localStorage.getItem(LOCAL_KEY);
-    return raw ? JSON.parse(raw) : null;
-  }
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
 
-  async save(stateData) {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(stateData));
-
-    if (isConfigured && this.userId && db) {
-      const ref = doc(db, "hortas", this.userId);
-      await setDoc(ref, {
-        ...stateData,
-        updatedAt: new Date().toISOString()
-      });
+      return parsed;
+    } catch (err) {
+      console.warn("Erro ao ler dados do localStorage:", err);
+      return null;
     }
   }
 
-  exportJSON(stateData) {
-    const blob = new Blob([JSON.stringify(stateData, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `backup-horta-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  async save(state) {
+    try {
+      const serialized = JSON.stringify(state);
+      window.localStorage.setItem(this.key, serialized);
+    } catch (err) {
+      console.warn("Erro ao salvar dados no localStorage:", err);
+      throw err;
+    }
   }
 
-  importJSON(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (!Array.isArray(parsed.beds) || !Array.isArray(parsed.records)) {
-            throw new Error("Formato de backup inválido.");
-          }
-          resolve(parsed);
-        } catch (err) {
-          reject(err);
-        }
-      };
-      reader.onerror = () => reject(new Error("Erro ao ler o arquivo."));
-      reader.readAsText(file);
-    });
+  async clear() {
+    try {
+      window.localStorage.removeItem(this.key);
+    } catch (err) {
+      console.warn("Erro ao limpar dados do localStorage:", err);
+    }
   }
 }

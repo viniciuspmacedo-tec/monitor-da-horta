@@ -2,8 +2,10 @@ import { Store } from "./state/store.js";
 import { GridView } from "./ui/grid.view.js";
 import { HistoryView } from "./ui/history.view.js";
 import { ModalView } from "./ui/modal.view.js";
+import { LocalStorageService } from "./services/storage.service.js";
 
-const store = new Store();
+const storageService = new LocalStorageService();
+const store = new Store(storageService);
 
 const summaryEl = document.getElementById("summary-bar");
 const gridEl = document.getElementById("horta-grid");

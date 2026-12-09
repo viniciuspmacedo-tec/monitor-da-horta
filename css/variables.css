@@ -1,0 +1,37 @@
+:root {
+  --bg-page: #faf7f2;
+  --bg-surface: #ffffff;
+  --bg-muted: #f3efe8;
+  --bg-bed-wood: #291c12;
+  --bg-cell-empty: #f5f2ec;
+
+  --border-subtle: #e7e1d6;
+  --border-cell: #e5dfd3;
+
+  --text-primary: #18221b;
+  --text-secondary: #677068;
+  --text-on-wood: #d6cbbd;
+
+  --accent-green: #266b3c;
+  --accent-green-hover: #1d552e;
+  --accent-green-soft: #eaf5ed;
+
+  --accent-amber: #b9770e;
+  --accent-amber-soft: #fdf4e3;
+
+  --accent-red: #c0392b;
+  --accent-red-soft: #fdecea;
+
+  --accent-blue: #1f618d;
+  --accent-blue-soft: #eaf2f8;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+
+  --shadow-card: 0 1px 3px rgba(24, 34, 27, 0.04);
+  --shadow-modal: 0 18px 40px rgba(15, 20, 16, 0.22);
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}

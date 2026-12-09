@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Horta de Metro Quadrado</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="app-header__brand">
+        <div class="app-header__logo" aria-hidden="true">
+          <i data-lucide="sprout"></i>
+        </div>
+        <div>
+          <h1 class="app-header__title">Horta de Metro Quadrado</h1>
+          <div class="app-header__status">
+            <span id="sync-dot" class="status-dot"></span>
+            <span id="sync-status-text">Modo local (use Backup JSON)</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-header__actions">
+        <button id="btn-new-seedling" class="btn btn--primary" type="button">
+          <i data-lucide="plus"></i>
+          <span>Nova Sementeira</span>
+        </button>
+        <button id="btn-backup" class="btn btn--secondary" type="button">
+          <i data-lucide="database"></i>
+          <span>Backup</span>
+        </button>
+      </div>
+    </header>
+
+    <section id="summary-bar" class="summary-bar" aria-label="Resumo do canteiro"></section>
+
+    <nav class="toolbar" aria-label="Navegação e canteiro">
+      <div class="tabs" role="tablist">
+        <button id="tab-grid" class="tab is-active" type="button" role="tab" aria-selected="true">
+          <i data-lucide="layout-grid"></i>
+          <span>Canteiro (Grade)</span>
+        </button>
+        <button id="tab-history" class="tab" type="button" role="tab" aria-selected="false">
+          <i data-lucide="list-filter"></i>
+          <span>Histórico &amp; Sementeira</span>
+        </button>
+      </div>
+
+      <div class="bed-controls">
+        <label for="select-bed">CANTEIRO:</label>
+        <select id="select-bed" class="input"></select>
+        <button id="btn-toggle-bed-config" class="btn-icon" type="button" aria-expanded="false"
+          aria-label="Configurar canteiro">
+          <i data-lucide="settings"></i>
+        </button>
+      </div>
+    </nav>
+
+    <section id="bed-config-panel" class="bed-config-panel" hidden>
+      <div class="bed-config-row">
+        <div class="config-field">
+          <label for="input-bed-name">Nome do canteiro</label>
+          <input id="input-bed-name" class="input" type="text" />
+        </div>
+
+        <div class="config-field config-field--small">
+          <label for="select-rows">Linhas</label>
+          <select id="select-rows" class="input">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </div>
+
+        <div class="config-field config-field--small">
+          <label for="select-cols">Colunas</label>
+          <select id="select-cols" class="input">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="5">5</option>
+            <option value="6">6</option>
+          </select>
+        </div>
+
+        <div class="config-actions">
+          <button id="btn-save-bed-config" class="btn btn--primary" type="button">Aplicar Grade</button>
+          <button id="btn-new-bed" class="btn btn--secondary" type="button">
+            <i data-lucide="plus"></i>
+            <span>Novo Canteiro</span>
+          </button>
+          <button id="btn-delete-bed" class="btn btn--danger-outline" type="button">
+            <i data-lucide="trash-2"></i>
+            <span>Excluir Canteiro</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <main id="view-grid" class="bed-frame">
+      <div class="bed-frame__header">
+        <span id="bed-dimension-label">3×3 (9 quadrantes de 30×30 cm)</span>
+        <span>Toque em um quadrante para gerenciar</span>
+      </div>
+      <div id="horta-grid" class="horta-grid"></div>
+    </main>
+
+    <section id="view-history" class="bed-config-panel" hidden>
+      <div class="history-filters">
+        <input id="history-search" class="input" type="search"
+          placeholder="Buscar por cultura, quadrante ou observação..." />
+        <select id="history-status" class="input">
+          <option value="all">Todos os status</option>
+          <option value="canteiro">No Canteiro</option>
+          <option value="sementeira">Em Sementeira</option>
+          <option value="colhido">Colhido</option>
+          <option value="falhou">Falhou</option>
+        </select>
+      </div>
+      <div id="history-list" class="history-list"></div>
+    </section>
+  </div>
+
+  <dialog id="cultivo-modal" class="modal">
+    <form id="cultivo-form" class="modal__box">
+      <header class="modal__header">
+        <h2 id="modal-title">Quadrante A1</h2>
+        <button id="btn-close-modal" class="btn-close" type="button" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <input type="hidden" id="field-record-id" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="field-crop">Cultura / Planta *</label>
+            <input id="field-crop" class="input" type="text" required
+              placeholder="Ex: Alface Americana, Rúcula, Tomate" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-status">Status do Registro *</label>
+            <select id="field-status" class="input" required>
+              <option value="sementeira">Em Sementeira</option>
+              <option value="canteiro">No Canteiro</option>
+              <option value="colhido">Colhido</option>
+              <option value="falhou">Falhou</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group form-group--method" data-field-group="method">
+            <label for="field-method">Tipo de Plantio *</label>
+            <select id="field-method" class="input" required>
+              <option value="direto">Direto no Canteiro</option>
+              <option value="sementeira">Em Sementeira</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="field-quadrant">Quadrante no Canteiro</label>
+            <select id="field-quadrant" class="input"></select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="field-plant-date">Dia do Plantio *</label>
+            <input id="field-plant-date" class="input" type="date" required />
+          </div>
+
+          <div class="form-group">
+            <label for="field-substrate">Tipo de Substrato / Solo</label>
+            <input id="field-substrate" class="input" type="text" placeholder="Ex: Carolina Soil + húmus + perlita" />
+          </div>
+        </div>
+
+        <div id="group-transplant" class="form-row" hidden>
+          <div class="form-group">
+            <label for="field-transplant-date">Dia da Transferência para o Canteiro</label>
+            <input id="field-transplant-date" class="input" type="date" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-seedling-size">Tamanho da Muda na Transferência</label>
+            <input id="field-seedling-size" class="input" type="text" placeholder="Ex: 6 cm, 4 folhas verdadeiras" />
+          </div>
+        </div>
+
+        <div id="group-harvest" class="form-row" hidden>
+          <div class="form-group">
+            <label for="field-harvest-date">Dia da Colheita</label>
+            <input id="field-harvest-date" class="input" type="date" />
+          </div>
+        </div>
+
+        <div id="group-failure" class="form-row" hidden>
+          <div class="form-group">
+            <label for="field-failure-date">Dia da Falha / Ocorrência</label>
+            <input id="field-failure-date" class="input" type="date" />
+          </div>
+
+          <div class="form-group">
+            <label for="field-failure-reason">Motivo da Falha</label>
+            <select id="field-failure-reason" class="input">
+              <option value="">Selecione o motivo...</option>
+              <option value="nao_germinou">Semente não germinou</option>
+              <option value="pragas">Ataque de pragas</option>
+              <option value="fungos">Doenças / fungos / apodrecimento</option>
+              <option value="clima">Condições climáticas / rega</option>
+              <option value="transplante">Não resistiu ao transplante</option>
+              <option value="outro">Outro registro</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="label-row">
+            <label for="field-notes">Observações Gerais</label>
+            <button id="btn-stamp-date" class="btn-link" type="button">
+              <i data-lucide="calendar-plus"></i>
+              <span>Inserir data de hoje</span>
+            </button>
+          </div>
+          <textarea id="field-notes" class="input" rows="4"
+            placeholder="Anote detalhes do substrato, tamanho da muda ao transferir, adubações, pragas ou evolução..."></textarea>
+        </div>
+      </div>
+
+      <footer class="modal__footer">
+        <button id="btn-cancel-modal" class="btn btn--secondary" type="button">Cancelar</button>
+        <button class="btn btn--primary" type="submit">
+          <i data-lucide="check"></i>
+          <span>Salvar Registro</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+
+</body>
+
+</html>

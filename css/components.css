@@ -1,0 +1,806 @@
+/* ==========================================================================
+   1. BOTÕES E LINKS DE AÇÃO
+   ========================================================================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn svg,
+.btn i {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.btn--primary {
+  background-color: var(--accent-green, #2d5a3c);
+  color: #ffffff;
+}
+
+.btn--primary:hover {
+  background-color: var(--accent-green-hover, #23472f);
+}
+
+.btn--secondary {
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f241f);
+  border-color: var(--border-subtle, #dcd7cd);
+}
+
+.btn--secondary:hover {
+  background-color: var(--bg-muted, #f3efe6);
+}
+
+.btn--danger-outline {
+  background-color: transparent;
+  color: var(--accent-red, #b91c1c);
+  border-color: rgba(185, 28, 28, 0.35);
+}
+
+.btn--danger-outline:hover {
+  background-color: rgba(185, 28, 28, 0.08);
+  border-color: var(--accent-red, #b91c1c);
+}
+
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, #dcd7cd);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f241f);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-icon:hover {
+  background-color: var(--bg-muted, #f3efe6);
+}
+
+.btn-icon svg,
+.btn-icon i {
+  width: 16px;
+  height: 16px;
+}
+
+.btn-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary, #6b7280);
+  cursor: pointer;
+}
+
+.btn-close:hover {
+  background-color: var(--bg-muted, #f3efe6);
+  color: var(--text-primary, #1f241f);
+}
+
+.btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent-green, #2d5a3c);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  background-color: rgba(45, 90, 60, 0.08);
+}
+
+.btn-link svg,
+.btn-link i {
+  width: 14px;
+  height: 14px;
+}
+
+
+/* ==========================================================================
+   2. CARTÕES DE RESUMO (DASHBOARD SUPERIOR)
+   ========================================================================== */
+
+.summary-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle, #e2ddd2);
+  background-color: var(--bg-card, #ffffff);
+  min-width: 0;
+}
+
+.summary-card__title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary, #5f665f);
+  margin-bottom: 4px;
+}
+
+.summary-card__value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-bottom: 4px;
+}
+
+.summary-card__value--green {
+  color: var(--accent-green, #2d5a3c);
+}
+
+.summary-card__value--amber {
+  color: var(--accent-amber, #b45309);
+}
+
+.summary-card__value--red {
+  color: var(--accent-red, #b91c1c);
+}
+
+.summary-card__sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #6b7280);
+}
+
+.summary-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.summary-card__icon svg,
+.summary-card__icon i {
+  width: 20px;
+  height: 20px;
+}
+
+.summary-card__icon--green {
+  background-color: rgba(45, 90, 60, 0.12);
+  color: var(--accent-green, #2d5a3c);
+}
+
+.summary-card__icon--amber {
+  background-color: rgba(180, 83, 9, 0.12);
+  color: var(--accent-amber, #b45309);
+}
+
+.summary-card__icon--red {
+  background-color: rgba(185, 28, 28, 0.12);
+  color: var(--accent-red, #b91c1c);
+}
+
+
+/* ==========================================================================
+   3. ABAS, SELETOR DE CANTEIRO E PAINEL DE CONFIGURAÇÃO
+   ========================================================================== */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle, #e2ddd2);
+  background-color: var(--bg-card, #ffffff);
+}
+
+.tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary, #5f665f);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tab svg,
+.tab i {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.tab.is-active {
+  background-color: var(--bg-muted, #efeae0);
+  color: var(--text-primary, #1f241f);
+}
+
+.bed-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.bed-controls label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary, #5f665f);
+  white-space: nowrap;
+}
+
+.bed-controls .input,
+.bed-controls select {
+  width: auto;
+  min-width: 180px;
+  max-width: 260px;
+}
+
+.bed-controls .btn-icon {
+  flex-shrink: 0;
+}
+
+.bed-config-panel {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle, #e2ddd2);
+  background-color: var(--bg-card, #ffffff);
+}
+
+.bed-config-panel[hidden] {
+  display: none !important;
+}
+
+.bed-config-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.config-field--small {
+  flex: 0 1 100px;
+}
+
+.config-field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary, #5f665f);
+}
+
+.config-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tabs {
+    width: 100%;
+  }
+
+  .tab {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .bed-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .bed-controls .input,
+  .bed-controls select {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+}
+/* ==========================================================================
+   4. MOLDURA DO CANTEIRO E GRADE DE QUADRANTES
+   ========================================================================== */
+
+.bed-frame {
+  background-color: #1f1610;
+  border-radius: 16px;
+  padding: 18px;
+  overflow: hidden;
+  color: #f5efe6;
+}
+
+.bed-frame__header,
+.grid-toolbar,
+.bed-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: rgba(245, 239, 230, 0.88);
+  font-size: 0.84rem;
+}
+
+.horta-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--grid-cols, 3), minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.quadrant-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 118px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  background-color: var(--bg-card, #f7f4ee);
+  color: var(--text-primary, #1f241f);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.quadrant-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+}
+
+.quadrant-card--canteiro {
+  background-color: #eef6f0;
+  border-color: rgba(45, 90, 60, 0.35);
+}
+
+.quadrant-card--sementeira {
+  background-color: #fef6e7;
+  border-color: rgba(180, 83, 9, 0.35);
+}
+
+.quadrant-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.quadrant-card__coord {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary, #5f665f);
+}
+
+.quadrant-card__empty-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--text-secondary, #6b7280);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.quadrant-card__plus-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.quadrant-card__crop {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary, #1f241f);
+  line-height: 1.25;
+  margin-bottom: 4px;
+  word-break: break-word;
+}
+
+.quadrant-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #5f665f);
+}
+
+
+/* ==========================================================================
+   5. BADGES DE STATUS
+   ========================================================================== */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.badge--canteiro {
+  background-color: rgba(45, 90, 60, 0.14);
+  color: var(--accent-green, #2d5a3c);
+}
+
+.badge--sementeira {
+  background-color: rgba(180, 83, 9, 0.14);
+  color: var(--accent-amber, #b45309);
+}
+
+.badge--colhido {
+  background-color: rgba(21, 128, 61, 0.14);
+  color: #15803d;
+}
+
+.badge--falhou {
+  background-color: rgba(185, 28, 28, 0.14);
+  color: var(--accent-red, #b91c1c);
+}
+
+
+/* ==========================================================================
+   6. HISTÓRICO E FILTROS
+   ========================================================================== */
+
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.history-filters .input {
+  flex: 1 1 220px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.history-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle, #e2ddd2);
+  background-color: var(--bg-card, #ffffff);
+}
+
+.history-item__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.history-item__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  color: var(--text-primary, #1f241f);
+}
+
+.history-item__meta {
+  font-size: 0.82rem;
+  color: var(--text-secondary, #5f665f);
+}
+
+
+/* ==========================================================================
+   7. INPUTS, FORMULÁRIOS E ESTADOS INDISPONÍVEIS
+   ========================================================================== */
+
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, #d6d0c4);
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f241f);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  min-width: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--accent-green, #2d5a3c);
+  box-shadow: 0 0 0 3px rgba(45, 90, 60, 0.14);
+}
+
+.input:disabled,
+.form-group.is-unavailable .input {
+  background-color: var(--bg-muted, #f3efe6);
+  color: var(--text-secondary, #6b7280);
+  border-style: dashed;
+  border-color: var(--border-subtle, #d6d0c4);
+  cursor: not-allowed;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  align-items: start;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form-group label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-primary, #1f241f);
+}
+
+.form-group.is-unavailable label {
+  color: var(--text-secondary, #6b7280);
+}
+
+.form-group--method,
+[data-field-group="method"] {
+  display: flex !important;
+  visibility: visible !important;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+
+/* ==========================================================================
+   8. MODAIS (<dialog>)
+   ========================================================================== */
+
+.modal {
+  width: min(620px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background-color: var(--bg-card, #ffffff);
+  color: var(--text-primary, #1f241f);
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.modal::backdrop {
+  background-color: rgba(18, 22, 18, 0.55);
+  backdrop-filter: blur(2px);
+}
+
+.modal [hidden],
+.modal .is-unavailable {
+  display: none !important;
+}
+
+.modal__box {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 24px);
+  min-width: 0;
+}
+
+.modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border-subtle, #e5e7eb);
+}
+
+.modal__header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
+}
+
+.modal__body textarea.input {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--border-subtle, #e5e7eb);
+  flex-wrap: wrap;
+}
+
+.modal__footer .btn {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+
+/* ==========================================================================
+   9. RESPONSIVIDADE (TABLET E CELULAR)
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  .summary-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 480px) {
+  .summary-bar {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .bed-frame {
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .horta-grid {
+    gap: 8px;
+  }
+
+  .quadrant-card {
+    min-height: 92px;
+    padding: 8px;
+    border-radius: 10px;
+  }
+
+  .quadrant-card__coord {
+    font-size: 0.75rem;
+  }
+
+  .quadrant-card__empty-center {
+    font-size: 0.75rem;
+    gap: 4px;
+  }
+
+  .quadrant-card__crop {
+    font-size: 0.85rem;
+    line-height: 1.2;
+    word-break: break-word;
+  }
+
+  .quadrant-card__meta {
+    font-size: 0.68rem;
+  }
+
+  .modal {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    border-radius: 14px;
+  }
+
+  .modal__header {
+    padding: 14px 16px;
+  }
+
+  .modal__body {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .modal__footer {
+    padding: 12px 16px;
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .modal__footer .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}

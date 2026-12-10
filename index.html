@@ -25,16 +25,20 @@
         </div>
       </div>
 
-      <div class="app-header__actions">
-        <button id="btn-new-seedling" class="btn btn--primary" type="button">
-          <i data-lucide="plus"></i>
-          <span>Nova Sementeira</span>
-        </button>
-        <button id="btn-backup" class="btn btn--secondary" type="button">
-          <i data-lucide="database"></i>
-          <span>Backup</span>
-        </button>
-      </div>
+      <div class="header-actions">
+          <button id="btn-auth" class="btn btn--secondary" type="button">
+            <i data-lucide="log-in"></i>
+            <span id="btn-auth-label">Entrar</span>
+          </button>
+          <button id="btn-new-seedling" class="btn btn--primary" type="button">
+            <i data-lucide="plus"></i>
+            <span>Nova Sementeira</span>
+          </button>
+          <button id="btn-open-backup" class="btn btn--secondary" type="button">
+            <i data-lucide="database"></i>
+            <span>Backup</span>
+          </button>
+        </div>
     </header>
 
     <section id="summary-bar" class="summary-bar" aria-label="Resumo do canteiro"></section>
@@ -244,6 +248,33 @@
           <span>Salvar Registro</span>
         </button>
       </footer>
+    </form>
+  </dialog>
+
+  <dialog id="auth-modal" class="modal">
+    <form id="auth-form" class="modal__content">
+      <div class="modal__header">
+        <h2>Sincronizar com Firebase</h2>
+        <button id="btn-close-auth" class="btn-icon" type="button" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="modal__body">
+        <p class="subtitle">Entre com seu e-mail e senha cadastrados no Firebase.</p>
+        <div class="form-group">
+          <label for="auth-email">E-mail *</label>
+          <input id="auth-email" class="input" type="email" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="auth-password">Senha *</label>
+          <input id="auth-password" class="input" type="password" autocomplete="current-password" required />
+        </div>
+        <p id="auth-error" class="subtitle" style="color: #b91c1c;" hidden></p>
+      </div>
+      <div class="modal__footer">
+        <button id="btn-cancel-auth" class="btn btn--secondary" type="button">Cancelar</button>
+        <button id="btn-submit-auth" class="btn btn--primary" type="submit">Entrar</button>
+      </div>
     </form>
   </dialog>
 

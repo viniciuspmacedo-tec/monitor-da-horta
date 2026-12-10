@@ -1,11 +1,20 @@
 import { Store } from "./state/store.js";
+import { LocalStorageService } from "./services/storage.service.js";
+import { AuthService } from "./services/auth.service.js";
+import { FirestoreStorageService } from "./services/firestore.service.js";
+import { firebaseApp, isFirebaseConfigured } from "./config/firebase.config.js";
 import { GridView } from "./ui/grid.view.js";
 import { HistoryView } from "./ui/history.view.js";
 import { ModalView } from "./ui/modal.view.js";
-import { LocalStorageService } from "./services/storage.service.js";
 
-const storageService = new LocalStorageService();
-const store = new Store(storageService);
+const localStorageService = new LocalStorageService();
+const authService = isFirebaseConfigured && firebaseApp ? new AuthService(firebaseApp) : null;
+const activeStorage =
+  isFirebaseConfigured && firebaseApp && authService
+    ? new FirestoreStorageService(firebaseApp, authService, localStorageService)
+    : localStorageService;
+
+const store = new Store(activeStorage);
 
 const summaryEl = document.getElementById("summary-bar");
 const gridEl = document.getElementById("horta-grid");
@@ -27,22 +36,108 @@ const btnNewBed = document.getElementById("btn-new-bed");
 const btnDeleteBed = document.getElementById("btn-delete-bed");
 
 const btnNewSeedling = document.getElementById("btn-new-seedling");
-const filterSearch =
-  document.getElementById("filter-search") ||
-  document.getElementById("history-search") ||
-  document.getElementById("search-history");
-const filterStatus =
-  document.getElementById("filter-status") ||
-  document.getElementById("history-status") ||
-  document.getElementById("status-filter");
-
 const historySearchInput =
   document.getElementById("history-search") ||
-  document.getElementById("filter-search");
+  document.getElementById("filter-search") ||
+  document.getElementById("search-history");
 const historyStatusSelect =
   document.getElementById("history-status") ||
-  document.getElementById("filter-status");
+  document.getElementById("filter-status") ||
+  document.getElementById("status-filter");
 const historyListEl = document.getElementById("history-list");
+
+const syncDotEl = document.getElementById("sync-dot");
+const syncStatusTextEl = document.getElementById("sync-status-text");
+
+const btnAuth = document.getElementById("btn-auth");
+const btnAuthLabel = document.getElementById("btn-auth-label");
+const authModal = document.getElementById("auth-modal");
+const authForm = document.getElementById("auth-form");
+const authEmailInput = document.getElementById("auth-email");
+const authPasswordInput = document.getElementById("auth-password");
+const authErrorEl = document.getElementById("auth-error");
+const btnCloseAuth = document.getElementById("btn-close-auth");
+const btnCancelAuth = document.getElementById("btn-cancel-auth");
+const btnSubmitAuth = document.getElementById("btn-submit-auth");
+
+function updateAuthButton(user) {
+  if (!btnAuth) return;
+  if (!isFirebaseConfigured || !authService) {
+    btnAuth.hidden = true;
+    return;
+  }
+  btnAuth.hidden = false;
+  if (btnAuthLabel) {
+    btnAuthLabel.textContent = user ? "Sair" : "Entrar";
+  }
+  const iconEl = btnAuth.querySelector("i, svg");
+  if (iconEl) {
+    iconEl.setAttribute("data-lucide", user ? "log-out" : "log-in");
+  }
+  renderIcons();
+}
+
+btnAuth?.addEventListener("click", async () => {
+  if (!authService) return;
+
+  if (authService.currentUser) {
+    const confirmed = confirm(`Encerrar sessão de ${authService.currentUser.email}?`);
+    if (confirmed) {
+      await authService.logout();
+    }
+    return;
+  }
+
+  authForm?.reset();
+  if (authErrorEl) {
+    authErrorEl.hidden = true;
+    authErrorEl.textContent = "";
+  }
+  authModal?.showModal();
+  authEmailInput?.focus();
+});
+
+btnCloseAuth?.addEventListener("click", () => authModal?.close());
+btnCancelAuth?.addEventListener("click", () => authModal?.close());
+
+authForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!authService) return;
+
+  if (authErrorEl) {
+    authErrorEl.hidden = true;
+    authErrorEl.textContent = "";
+  }
+  if (btnSubmitAuth) {
+    btnSubmitAuth.disabled = true;
+    btnSubmitAuth.textContent = "Entrando...";
+  }
+
+  try {
+    await authService.login(authEmailInput?.value, authPasswordInput?.value);
+    authModal?.close();
+  } catch (err) {
+    console.warn("Falha no login:", err);
+    if (authErrorEl) {
+      authErrorEl.textContent = "E-mail ou senha inválidos, ou acesso não autorizado.";
+      authErrorEl.hidden = false;
+    }
+  } finally {
+    if (btnSubmitAuth) {
+      btnSubmitAuth.disabled = false;
+      btnSubmitAuth.textContent = "Entrar";
+    }
+  }
+});
+
+function setSyncStatus(mode, text) {
+  if (syncDotEl) {
+    syncDotEl.classList.toggle("status-dot--online", mode === "online");
+  }
+  if (syncStatusTextEl && text) {
+    syncStatusTextEl.textContent = text;
+  }
+}
 
 function renderIcons() {
   try {
@@ -254,15 +349,34 @@ btnDeleteBed?.addEventListener("click", async () => {
 
 async function init() {
   if (typeof store.subscribe === "function") {
-    store.subscribe((nextState) => renderAll(nextState));
+    store.subscribe((nextState) => {
+      renderAll(nextState);
+      if (isFirebaseConfigured && authService?.currentUser) {
+        setSyncStatus("online", `Sincronizado (${authService.currentUser.email})`);
+      }
+    });
   }
 
-  if (typeof store.init === "function") {
-    await store.init();
+  if (!isFirebaseConfigured || !authService) {
+    setSyncStatus("offline", "Modo local (Firebase não configurado)");
+    await store.init?.();
+    setActiveTab("grid");
+    renderAll(store.state);
+    return;
   }
 
-  setActiveTab("grid");
-  renderAll(store.state);
+  setSyncStatus("offline", "Aguardando login...");
+  authService.onAuthChange(async (user) => {
+    updateAuthButton(user);
+    if (user) {
+      setSyncStatus("online", `Sincronizado (${user.email})`);
+    } else {
+      setSyncStatus("offline", "Não autenticado (modo local)");
+    }
+    await store.init?.();
+    setActiveTab("grid");
+    renderAll(store.state);
+  });
 }
 
 init();

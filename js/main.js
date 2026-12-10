@@ -60,85 +60,6 @@ const btnCloseAuth = document.getElementById("btn-close-auth");
 const btnCancelAuth = document.getElementById("btn-cancel-auth");
 const btnSubmitAuth = document.getElementById("btn-submit-auth");
 
-function updateAuthButton(user) {
-  if (!btnAuth) return;
-  if (!isFirebaseConfigured || !authService) {
-    btnAuth.hidden = true;
-    return;
-  }
-  btnAuth.hidden = false;
-  if (btnAuthLabel) {
-    btnAuthLabel.textContent = user ? "Sair" : "Entrar";
-  }
-  const iconEl = btnAuth.querySelector("i, svg");
-  if (iconEl) {
-    iconEl.setAttribute("data-lucide", user ? "log-out" : "log-in");
-  }
-  renderIcons();
-}
-
-btnAuth?.addEventListener("click", async () => {
-  if (!authService) return;
-
-  if (authService.currentUser) {
-    const confirmed = confirm(`Encerrar sessão de ${authService.currentUser.email}?`);
-    if (confirmed) {
-      await authService.logout();
-    }
-    return;
-  }
-
-  authForm?.reset();
-  if (authErrorEl) {
-    authErrorEl.hidden = true;
-    authErrorEl.textContent = "";
-  }
-  authModal?.showModal();
-  authEmailInput?.focus();
-});
-
-btnCloseAuth?.addEventListener("click", () => authModal?.close());
-btnCancelAuth?.addEventListener("click", () => authModal?.close());
-
-authForm?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  if (!authService) return;
-
-  if (authErrorEl) {
-    authErrorEl.hidden = true;
-    authErrorEl.textContent = "";
-  }
-  if (btnSubmitAuth) {
-    btnSubmitAuth.disabled = true;
-    btnSubmitAuth.textContent = "Entrando...";
-  }
-
-  try {
-    await authService.login(authEmailInput?.value, authPasswordInput?.value);
-    authModal?.close();
-  } catch (err) {
-    console.warn("Falha no login:", err);
-    if (authErrorEl) {
-      authErrorEl.textContent = "E-mail ou senha inválidos, ou acesso não autorizado.";
-      authErrorEl.hidden = false;
-    }
-  } finally {
-    if (btnSubmitAuth) {
-      btnSubmitAuth.disabled = false;
-      btnSubmitAuth.textContent = "Entrar";
-    }
-  }
-});
-
-function setSyncStatus(mode, text) {
-  if (syncDotEl) {
-    syncDotEl.classList.toggle("status-dot--online", mode === "online");
-  }
-  if (syncStatusTextEl && text) {
-    syncStatusTextEl.textContent = text;
-  }
-}
-
 function renderIcons() {
   try {
     if (window.lucide && typeof window.lucide.createIcons === "function") {
@@ -152,6 +73,120 @@ function renderIcons() {
 window.addEventListener("load", () => {
   renderIcons();
 });
+
+function updateAuthButton(user) {
+  try {
+    if (!btnAuth) return;
+    if (!isFirebaseConfigured || !authService) {
+      btnAuth.hidden = true;
+      return;
+    }
+    btnAuth.hidden = false;
+    if (btnAuthLabel) {
+      btnAuthLabel.textContent = user ? "Sair" : "Entrar";
+    }
+    const iconEl = btnAuth.querySelector("[data-lucide]");
+    if (iconEl) {
+      iconEl.setAttribute("data-lucide", user ? "log-out" : "log-in");
+    }
+    renderIcons();
+  } catch (err) {
+    console.warn("Falha ao atualizar botão de autenticação:", err);
+  }
+}
+
+function bindAuthEvents() {
+  try {
+    btnAuth?.addEventListener("click", async () => {
+      if (!authService) {
+        console.warn("authService indisponível no momento.");
+        return;
+      }
+
+      if (authService.currentUser) {
+        const confirmed = confirm(`Encerrar sessão de ${authService.currentUser.email}?`);
+        if (confirmed) {
+          await authService.logout();
+        }
+        return;
+      }
+
+      authForm?.reset();
+      if (authErrorEl) {
+        authErrorEl.hidden = true;
+        authErrorEl.textContent = "";
+      }
+
+      if (authModal && typeof authModal.showModal === "function") {
+        authModal.showModal();
+      } else if (authModal) {
+        authModal.setAttribute("open", "");
+      }
+      authEmailInput?.focus();
+    });
+
+    btnCloseAuth?.addEventListener("click", () => {
+      if (authModal && typeof authModal.close === "function") {
+        authModal.close();
+      } else {
+        authModal?.removeAttribute("open");
+      }
+    });
+
+    btnCancelAuth?.addEventListener("click", () => {
+      if (authModal && typeof authModal.close === "function") {
+        authModal.close();
+      } else {
+        authModal?.removeAttribute("open");
+      }
+    });
+
+    authForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!authService) return;
+
+      if (authErrorEl) {
+        authErrorEl.hidden = true;
+        authErrorEl.textContent = "";
+      }
+      if (btnSubmitAuth) {
+        btnSubmitAuth.disabled = true;
+        btnSubmitAuth.textContent = "Entrando...";
+      }
+
+      try {
+        await authService.login(authEmailInput?.value, authPasswordInput?.value);
+        if (authModal && typeof authModal.close === "function") {
+          authModal.close();
+        } else {
+          authModal?.removeAttribute("open");
+        }
+      } catch (err) {
+        console.warn("Falha no login:", err);
+        if (authErrorEl) {
+          authErrorEl.textContent = "E-mail ou senha inválidos, ou acesso não autorizado.";
+          authErrorEl.hidden = false;
+        }
+      } finally {
+        if (btnSubmitAuth) {
+          btnSubmitAuth.disabled = false;
+          btnSubmitAuth.textContent = "Entrar";
+        }
+      }
+    });
+  } catch (err) {
+    console.error("Erro ao vincular eventos de autenticação:", err);
+  }
+}
+
+function setSyncStatus(mode, text) {
+  if (syncDotEl) {
+    syncDotEl.classList.toggle("status-dot--online", mode === "online");
+  }
+  if (syncStatusTextEl && text) {
+    syncStatusTextEl.textContent = text;
+  }
+}
 
 function setActiveTab(tabName) {
   const isGrid = tabName !== "history";
@@ -348,6 +383,8 @@ btnDeleteBed?.addEventListener("click", async () => {
 });
 
 async function init() {
+  bindAuthEvents();
+
   if (typeof store.subscribe === "function") {
     store.subscribe((nextState) => {
       renderAll(nextState);
@@ -358,6 +395,7 @@ async function init() {
   }
 
   if (!isFirebaseConfigured || !authService) {
+    updateAuthButton(null);
     setSyncStatus("offline", "Modo local (Firebase não configurado)");
     await store.init?.();
     setActiveTab("grid");
@@ -365,6 +403,7 @@ async function init() {
     return;
   }
 
+  updateAuthButton(null);
   setSyncStatus("offline", "Aguardando login...");
   authService.onAuthChange(async (user) => {
     updateAuthButton(user);

@@ -6,7 +6,9 @@ import { firebaseApp, isFirebaseConfigured } from "./config/firebase.config.js";
 import { GridView } from "./ui/grid.view.js";
 import { HistoryView } from "./ui/history.view.js";
 import { ModalView } from "./ui/modal.view.js";
+import { BackupService } from "./services/backup.service.js";
 
+const backupService = new BackupService();
 const localStorageService = new LocalStorageService();
 const authService = isFirebaseConfigured && firebaseApp ? new AuthService(firebaseApp) : null;
 const activeStorage =
@@ -382,8 +384,128 @@ btnDeleteBed?.addEventListener("click", async () => {
   btnToggleBedConfig?.setAttribute("aria-expanded", "false");
 });
 
+function bindBackupEvents() {
+  try {
+    const btnOpenBackup =
+      document.getElementById("btn-open-backup") ||
+      document.getElementById("btn-backup");
+    const backupModal = document.getElementById("backup-modal");
+    const btnCloseBackup = document.getElementById("btn-close-backup");
+    const btnCancelBackup = document.getElementById("btn-cancel-backup");
+    const backupSummaryText = document.getElementById("backup-summary-text");
+    const btnExportBackup = document.getElementById("btn-export-backup");
+    const inputRestoreFile = document.getElementById("input-restore-file");
+    const btnImportBackup = document.getElementById("btn-import-backup");
+    const backupFeedback = document.getElementById("backup-feedback");
+
+    if (!btnOpenBackup || !backupModal) return;
+
+    function setFeedback(message, isError = false) {
+      if (!backupFeedback) return;
+      backupFeedback.textContent = message;
+      backupFeedback.style.color = isError ? "#b91c1c" : "#15803d";
+      backupFeedback.hidden = false;
+    }
+
+    function refreshSummary() {
+      if (!backupSummaryText) return;
+      const bedsCount = Array.isArray(store.state?.beds) ? store.state.beds.length : 0;
+      const recordsCount = Array.isArray(store.state?.records) ? store.state.records.length : 0;
+      const statusLabel =
+        isFirebaseConfigured && authService?.currentUser
+          ? `Firestore ativo (${authService.currentUser.email})`
+          : "Armazenamento local";
+
+      backupSummaryText.textContent = `Resumo atual: ${bedsCount} canteiro(s) e ${recordsCount} registro(s) • ${statusLabel}.`;
+    }
+
+    function closeBackupModal() {
+      if (typeof backupModal.close === "function") {
+        backupModal.close();
+      } else {
+        backupModal.removeAttribute("open");
+      }
+    }
+
+    btnOpenBackup.addEventListener("click", () => {
+      if (inputRestoreFile) inputRestoreFile.value = "";
+      if (btnImportBackup) btnImportBackup.disabled = true;
+      if (backupFeedback) {
+        backupFeedback.hidden = true;
+        backupFeedback.textContent = "";
+      }
+      refreshSummary();
+
+      if (typeof backupModal.showModal === "function") {
+        backupModal.showModal();
+      } else {
+        backupModal.setAttribute("open", "");
+      }
+      renderIcons();
+    });
+
+    btnCloseBackup?.addEventListener("click", closeBackupModal);
+    btnCancelBackup?.addEventListener("click", closeBackupModal);
+
+    btnExportBackup?.addEventListener("click", () => {
+      try {
+        backupService.exportToFile(store.state);
+        setFeedback("Backup JSON exportado com sucesso!");
+      } catch (err) {
+        console.error("Erro ao exportar backup:", err);
+        setFeedback("Não foi possível exportar o arquivo de backup.", true);
+      }
+    });
+
+    inputRestoreFile?.addEventListener("change", () => {
+      const hasFile = Boolean(inputRestoreFile.files && inputRestoreFile.files.length > 0);
+      if (btnImportBackup) {
+        btnImportBackup.disabled = !hasFile;
+      }
+      if (backupFeedback) {
+        backupFeedback.hidden = true;
+      }
+    });
+
+    btnImportBackup?.addEventListener("click", async () => {
+      const file = inputRestoreFile?.files?.[0];
+      if (!file) return;
+
+      try {
+        const restoredData = await backupService.parseFile(file);
+        const confirmed = confirm(
+          `Restaurar ${restoredData.beds.length} canteiro(s) e ${restoredData.records.length} registro(s) a partir deste arquivo? Isso substituirá os dados atuais.`
+        );
+        if (!confirmed) return;
+
+        if (btnImportBackup) {
+          btnImportBackup.disabled = true;
+          btnImportBackup.textContent = "Restaurando...";
+        }
+
+        await store.replaceAll(restoredData);
+        refreshSummary();
+        if (inputRestoreFile) inputRestoreFile.value = "";
+        setFeedback("Backup restaurado e sincronizado com sucesso!");
+      } catch (err) {
+        console.warn("Erro ao restaurar backup:", err);
+        setFeedback(err.message || "Falha ao restaurar o arquivo selecionado.", true);
+      } finally {
+        if (btnImportBackup) {
+          btnImportBackup.innerHTML = `<i data-lucide="upload"></i><span>Restaurar Arquivo Selecionado</span>`;
+          btnImportBackup.disabled = !inputRestoreFile?.files?.length;
+          renderIcons();
+        }
+      }
+    });
+  } catch (err) {
+    console.error("Erro ao configurar modal de backup:", err);
+  }
+}
+
 async function init() {
   bindAuthEvents();
+  bindBackupEvents();
 
   if (typeof store.subscribe === "function") {
     store.subscribe((nextState) => {

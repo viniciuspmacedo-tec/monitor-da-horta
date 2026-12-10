@@ -131,7 +131,7 @@
       <div id="history-list" class="history-list"></div>
     </section>
   </div>
-
+<!-- Modal novo cultivo -->
   <dialog id="cultivo-modal" class="modal">
     <form id="cultivo-form" class="modal__box">
       <header class="modal__header">
@@ -250,7 +250,7 @@
       </footer>
     </form>
   </dialog>
-
+<!-- Modal Autenticação -->
   <dialog id="auth-modal" class="modal">
     <form id="auth-form" class="modal__content">
       <div class="modal__header">
@@ -276,6 +276,59 @@
         <button id="btn-submit-auth" class="btn btn--primary" type="submit">Entrar</button>
       </div>
     </form>
+  </dialog>
+<!-- Modal Backup -->
+  <dialog id="backup-modal" class="modal">
+    <div class="modal__content">
+      <div class="modal__header">
+        <h2>Backup &amp; Restauração</h2>
+        <button id="btn-close-backup" class="btn-icon" type="button" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+
+      <div class="modal__body">
+        <p id="backup-summary-text" class="subtitle">
+          Carregando resumo dos dados...
+        </p>
+
+        <div class="form-group">
+          <label>Salvar cópia local (JSON)</label>
+          <p class="subtitle">
+            Baixa um arquivo <code>.json</code> com todos os canteiros, cultivos ativos e histórico.
+          </p>
+          <button id="btn-export-backup" class="btn btn--primary" type="button">
+            <i data-lucide="download"></i>
+            <span>Exportar Backup JSON</span>
+          </button>
+        </div>
+
+        <hr />
+
+        <div class="form-group">
+          <label for="input-restore-file">Recuperar de arquivo local (JSON)</label>
+          <p class="subtitle">
+            Escolha um arquivo <code>.json</code> válido para restaurar. Os dados atuais serão substituídos.
+          </p>
+          <input
+            id="input-restore-file"
+            class="input"
+            type="file"
+            accept="application/json,.json"
+          />
+          <button id="btn-import-backup" class="btn btn--secondary" type="button" disabled>
+            <i data-lucide="upload"></i>
+            <span>Restaurar Arquivo Selecionado</span>
+          </button>
+        </div>
+
+        <p id="backup-feedback" class="subtitle" hidden></p>
+      </div>
+
+      <div class="modal__footer">
+        <button id="btn-cancel-backup" class="btn btn--secondary" type="button">Fechar</button>
+      </div>
+    </div>
   </dialog>
 
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>

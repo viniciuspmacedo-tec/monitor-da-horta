@@ -962,3 +962,136 @@
     align-items: stretch;
   }
 }
+
+/* ==========================================================================
+11. MINI-CARDS DE CULTIVOS POR QUADRANTE (LAPTOP / DESKTOP)
+   ========================================================================== */
+
+.quadrant-card__crops-desktop,
+.quadrant-card__add-btn {
+  display: none;
+}
+
+.quadrant-card__top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 900px) {
+  .quadrant-card {
+    min-height: 118px;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .quadrant-card__mobile-summary,
+  .quadrant-card__mobile-badge {
+    display: none;
+  }
+
+  .quadrant-card__add-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid var(--border-subtle, #e2ddd2);
+    background-color: var(--bg-card, #ffffff);
+    color: var(--text-primary, #1f241f);
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .quadrant-card__add-btn:hover {
+    background-color: var(--accent-green, #2d5a3c);
+    border-color: var(--accent-green, #2d5a3c);
+    color: #ffffff;
+  }
+
+  .quadrant-card__crops-desktop {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .quadrant-mini-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+    padding: 6px 7px;
+    border-radius: 7px;
+    border: 1px solid var(--border-subtle, #e2ddd2);
+    border-top: 3px solid var(--accent-green, #2d5a3c);
+    background-color: var(--bg-card, #ffffff);
+    color: var(--text-primary, #1f241f);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .quadrant-mini-card:hover {
+    background-color: var(--bg-muted, #efeae0);
+    transform: translateY(-1px);
+  }
+
+  .quadrant-mini-card--sementeira {
+    border-top-color: var(--accent-amber, #b45309);
+  }
+
+  .quadrant-mini-card--falhou {
+    border-top-color: var(--accent-red, #b91c1c);
+  }
+
+  .quadrant-mini-card__crop {
+    width: 100%;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text-primary, #1f241f);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .quadrant-mini-card__days {
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--text-secondary, #5f665f);
+  }
+
+  /* Compactação extra quando a grade principal tem 5 ou mais colunas */
+  .horta-grid[data-cols="5"] .quadrant-card__crops-desktop,
+  .horta-grid[data-cols="6"] .quadrant-card__crops-desktop,
+  .horta-grid[data-cols="7"] .quadrant-card__crops-desktop,
+  .horta-grid[data-cols="8"] .quadrant-card__crops-desktop {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .horta-grid[data-cols="5"] .quadrant-mini-card,
+  .horta-grid[data-cols="6"] .quadrant-mini-card,
+  .horta-grid[data-cols="7"] .quadrant-mini-card,
+  .horta-grid[data-cols="8"] .quadrant-mini-card {
+    padding: 4px 6px;
+  }
+
+  .horta-grid[data-cols="5"] .quadrant-mini-card__crop,
+  .horta-grid[data-cols="6"] .quadrant-mini-card__crop,
+  .horta-grid[data-cols="7"] .quadrant-mini-card__crop,
+  .horta-grid[data-cols="8"] .quadrant-mini-card__crop {
+    font-size: 0.72rem;
+  }
+}

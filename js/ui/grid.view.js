@@ -86,53 +86,108 @@ export class GridView {
           </div>
           <div></div>
         `;
-      } else if (items.length === 1) {
-        const record = items[0];
-        const refDate = record.transplantDate || record.plantDate;
-        const days = calculateDaysElapsed(refDate);
-
-        card.className = `quadrant-card quadrant-card--${record.status}`;
-        card.addEventListener("click", () => this.onSelectQuadrant?.(coord, record));
-        card.innerHTML = `
-          <div class="quadrant-card__top">
-            <span class="quadrant-card__coord">${coord}</span>
-            <span class="badge badge--${record.status}">${STATUS_LABELS[record.status] || record.status}</span>
-          </div>
-          <div>
-            <div class="quadrant-card__crop">${this.escapeHTML(record.crop)}</div>
-            <div class="quadrant-card__meta">
-              <span>Plantio: ${formatDateBR(record.plantDate)} (${days}d)</span>
-              <span>${record.method === "sementeira" ? "Sementeira" : "Direto no canteiro"}</span>
-            </div>
-          </div>
-        `;
       } else {
         const primary = items[0];
-        card.className = `quadrant-card quadrant-card--${primary.status} quadrant-card--multi`;
-        card.addEventListener("click", () => {
-          if (typeof this.onSelectQuadrantList === "function") {
+        const isMulti = items.length > 1;
+        card.className = `quadrant-card quadrant-card--${primary.status} ${isMulti ? "quadrant-card--multi" : ""}`;
+
+        // No celular (ou ao clicar fora de um mini-card), mantém o comportamento atual
+        card.addEventListener("click", (e) => {
+          if (e.target.closest("[data-crop-card]") || e.target.closest("[data-add-crop]")) {
+            return;
+          }
+          if (isMulti && typeof this.onSelectQuadrantList === "function") {
             this.onSelectQuadrantList(coord, items);
           } else {
             this.onSelectQuadrant?.(coord, primary);
           }
         });
 
-        const cropsPreview = items
-          .map((item) => this.escapeHTML(item.crop))
-          .join(" • ");
+        const miniCardsHTML = items
+          .map((rec, idx) => {
+            const refDate = rec.transplantDate || rec.plantDate;
+            const days = calculateDaysElapsed(refDate);
+            return `
+          <div
+            class="quadrant-mini-card quadrant-mini-card--${rec.status}"
+            data-crop-card
+            data-record-index="${idx}"
+            role="button"
+            tabindex="0"
+            title="${this.escapeHTML(rec.crop)} (${days}d)"
+          >
+            <span class="quadrant-mini-card__crop">${this.escapeHTML(rec.crop)}</span>
+            <span class="quadrant-mini-card__days">${days}d</span>
+          </div>
+        `;
+          })
+          .join("");
+
+        // Resumo compacto para telas pequenas (mantém o visual mobile atual)
+        const refDate = primary.transplantDate || primary.plantDate;
+        const days = calculateDaysElapsed(refDate);
+        const mobileSummaryHTML = isMulti
+          ? `
+            <div class="quadrant-card__mobile-summary">
+              <div class="quadrant-card__crop">${items.map((i) => this.escapeHTML(i.crop)).join(" • ")}</div>
+              <div class="quadrant-card__meta">
+                <span>${items.length} cultivos no quadrante</span>
+              </div>
+            </div>
+          `
+          : `
+            <div class="quadrant-card__mobile-summary">
+              <div class="quadrant-card__crop">${this.escapeHTML(primary.crop)}</div>
+              <div class="quadrant-card__meta">
+                <span>Plantio: ${formatDateBR(primary.plantDate)} (${days}d)</span>
+                <span>${primary.method === "sementeira" ? "Sementeira" : "Direto no canteiro"}</span>
+              </div>
+            </div>
+          `;
 
         card.innerHTML = `
           <div class="quadrant-card__top">
             <span class="quadrant-card__coord">${coord}</span>
-            <span class="badge badge--canteiro">${items.length} cultivos</span>
-          </div>
-          <div>
-            <div class="quadrant-card__crop">${cropsPreview}</div>
-            <div class="quadrant-card__meta">
-              <span>Toque para gerenciar ou adicionar</span>
+            <div class="quadrant-card__top-actions">
+              ${isMulti
+            ? `<span class="badge badge--canteiro">${items.length} cultivos</span>`
+            : `<span class="badge badge--${primary.status} quadrant-card__mobile-badge">${STATUS_LABELS[primary.status] || primary.status}</span>`
+          }
+              <button
+                type="button"
+                class="quadrant-card__add-btn"
+                data-add-crop
+                title="Adicionar outro cultivo em ${coord}"
+                aria-label="Adicionar outro cultivo em ${coord}"
+              >+</button>
             </div>
           </div>
+          ${mobileSummaryHTML}
+          <div class="quadrant-card__crops-desktop">
+            ${miniCardsHTML}
+          </div>
         `;
+
+        card.querySelectorAll("[data-crop-card]").forEach((el) => {
+          const openItem = (ev) => {
+            ev.stopPropagation();
+            const idx = Number(el.getAttribute("data-record-index"));
+            const chosen = items[idx] || primary;
+            this.onSelectQuadrant?.(coord, chosen);
+          };
+          el.addEventListener("click", openItem);
+          el.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              openItem(ev);
+            }
+          });
+        });
+
+        card.querySelector("[data-add-crop]")?.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          this.onSelectQuadrant?.(coord, null);
+        });
       }
 
       this.gridEl.appendChild(card);
@@ -147,7 +202,7 @@ export class GridView {
     const seedlings = (Array.isArray(activeRecords) ? activeRecords : []).filter(
       (r) =>
         !r.archived &&
-        (r.status === "sementeira" || (!r.quadrant || r.quadrant === "SEM") && r.status !== "canteiro")
+        (r.status === "sementeira" || ((!r.quadrant || r.quadrant === "SEM") && r.status !== "canteiro"))
     );
 
     this.seedlingListEl.innerHTML = "";

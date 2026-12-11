@@ -132,19 +132,28 @@ export class ModalView {
   populateQuadrantOptions(currentQuadrant, currentRecordId) {
     const { activeBed, activeRecords } = this.getBedContext();
     const coords = generateCoordinates(activeBed.rows || 3, activeBed.cols || 3);
-    const occupiedMap = new Map(
-      activeRecords
-        .filter((r) => r.quadrant && r.quadrant !== "SEM" && r.id !== currentRecordId)
-        .map((r) => [r.quadrant, r.crop])
-    );
+
+    const occupantsByCoord = new Map();
+    for (const r of activeRecords) {
+      if (r.archived || !r.quadrant || r.quadrant === "SEM" || r.status === "sementeira") {
+        continue;
+      }
+      if (currentRecordId && r.id === currentRecordId) continue;
+
+      const list = occupantsByCoord.get(r.quadrant) || [];
+      if (r.crop) list.push(r.crop);
+      occupantsByCoord.set(r.quadrant, list);
+    }
 
     const options = [
       `<option value="SEM">Sementeira (aguardando quadrante)</option>`
     ];
 
     for (const coord of coords) {
-      const occupant = occupiedMap.get(coord);
-      const label = occupant ? `${coord} (ocupado: ${occupant})` : `${coord} (livre)`;
+      const occupants = occupantsByCoord.get(coord) || [];
+      const label = occupants.length
+        ? `${coord} (${occupants.length}x: ${occupants.join(", ")})`
+        : `${coord} (livre)`;
       options.push(`<option value="${coord}">${label}</option>`);
     }
 

@@ -65,11 +65,13 @@ const btnSubmitAuth = document.getElementById("btn-submit-auth");
 
 const seedlingListEl = document.querySelector("#seedling-list");
 
+let quadrantChooserDialog = null;
+
 function isSeedlingEntry(record) {
   return Boolean(
     record &&
-    (record.status === "sementeira" ||
-      (record.quadrant === "SEM" && record.status !== "canteiro"))
+      (record.status === "sementeira" ||
+        ((!record.quadrant || record.quadrant === "SEM") && record.status !== "canteiro"))
   );
 }
 
@@ -227,6 +229,85 @@ function setActiveTab(tabName) {
   renderIcons();
 }
 
+function openQuadrantChooser(coord, items) {
+  if (!quadrantChooserDialog) {
+    quadrantChooserDialog = document.createElement("dialog");
+    quadrantChooserDialog.id = "quadrant-chooser-modal";
+    quadrantChooserDialog.className = "modal";
+    document.body.appendChild(quadrantChooserDialog);
+  }
+
+  const listItems = Array.isArray(items) ? items : [];
+
+  quadrantChooserDialog.innerHTML = `
+    <div class="modal__box">
+      <div class="modal__header">
+        <h3 class="modal__title">Quadrante ${coord} — ${listItems.length} cultivos</h3>
+        <button type="button" class="btn btn--ghost btn--sm" data-close aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal__body" style="display: flex; flex-direction: column; gap: 10px;">
+        <div data-items style="display: flex; flex-direction: column; gap: 8px;"></div>
+        <button type="button" class="btn btn--primary" data-add-new>
+          + Adicionar outro cultivo em ${coord}
+        </button>
+      </div>
+    </div>
+  `;
+
+  const container = quadrantChooserDialog.querySelector("[data-items]");
+  listItems.forEach((rec) => {
+    const row = document.createElement("div");
+    row.style.cssText =
+      "display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border, #e5e7eb); border-radius: 8px;";
+
+    const info = document.createElement("div");
+    info.innerHTML = `
+      <strong>${rec.crop || "Sem nome"}</strong>
+      <div style="font-size: 0.8rem; opacity: 0.75;">
+        ${rec.status || "canteiro"} • Plantio: ${rec.plantDate || "-"}
+      </div>
+    `;
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn btn--secondary btn--sm";
+    editBtn.textContent = "Editar";
+    editBtn.addEventListener("click", () => {
+      quadrantChooserDialog.close();
+      modalView?.open(coord, rec);
+    });
+
+    row.appendChild(info);
+    row.appendChild(editBtn);
+    container.appendChild(row);
+  });
+
+  quadrantChooserDialog.querySelector("[data-add-new]")?.addEventListener("click", () => {
+    quadrantChooserDialog.close();
+    modalView?.open(coord, null, {
+      quadrant: coord,
+      status: "canteiro",
+      method: "direto"
+    });
+  });
+
+  quadrantChooserDialog.querySelector("[data-close]")?.addEventListener("click", () => {
+    quadrantChooserDialog.close();
+  });
+
+  quadrantChooserDialog.addEventListener("click", (e) => {
+    if (e.target === quadrantChooserDialog) {
+      quadrantChooserDialog.close();
+    }
+  });
+
+  if (typeof quadrantChooserDialog.showModal === "function") {
+    quadrantChooserDialog.showModal();
+  } else {
+    quadrantChooserDialog.setAttribute("open", "");
+  }
+}
+
 let modalView = null;
 try {
   modalView = new ModalView({
@@ -297,6 +378,9 @@ try {
         method: "sementeira",
         quantity: 1
       });
+    },
+    onSelectQuadrantList: (coord, items) => {
+      openQuadrantChooser(coord, items);
     }
   });
 } catch (err) {

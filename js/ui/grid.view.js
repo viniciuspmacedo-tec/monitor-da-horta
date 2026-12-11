@@ -14,7 +14,8 @@ export class GridView {
     seedlingListEl = null,
     onSelectQuadrant,
     onSelectRecord = null,
-    onDuplicateRecord = null
+    onDuplicateRecord = null,
+    onSelectQuadrantList = null
   }) {
     this.gridEl = gridEl;
     this.summaryEl = summaryEl;
@@ -23,6 +24,7 @@ export class GridView {
     this.onSelectQuadrant = onSelectQuadrant;
     this.onSelectRecord = onSelectRecord;
     this.onDuplicateRecord = onDuplicateRecord;
+    this.onSelectQuadrantList = onSelectQuadrantList;
   }
 
   render(bed, activeRecords, allRecords = null) {
@@ -45,29 +47,35 @@ export class GridView {
     const coords = generateCoordinates(rows, cols);
     const activeList = Array.isArray(activeRecords) ? activeRecords : [];
 
-    // Apenas registros do canteiro ativo ocupam coordenadas na grade
-    const byCoord = new Map(
-      activeList
-        .filter(
-          (r) =>
-            !r.archived &&
-            r.bedId === bed.id &&
-            r.quadrant &&
-            r.quadrant !== "SEM" &&
-            r.status !== "sementeira"
-        )
-        .map((r) => [r.quadrant, r])
-    );
+    // Agrupa todos os registros ativos do canteiro por coordenada
+    const byCoord = new Map();
+
+    for (const rec of activeList) {
+      if (
+        rec.archived ||
+        rec.bedId !== bed.id ||
+        !rec.quadrant ||
+        rec.quadrant === "SEM" ||
+        rec.status === "sementeira"
+      ) {
+        continue;
+      }
+
+      if (!byCoord.has(rec.quadrant)) {
+        byCoord.set(rec.quadrant, []);
+      }
+      byCoord.get(rec.quadrant).push(rec);
+    }
 
     this.gridEl.innerHTML = "";
 
     for (const coord of coords) {
-      const record = byCoord.get(coord);
+      const items = byCoord.get(coord) || [];
       const card = document.createElement("article");
-      card.className = `quadrant-card ${record ? `quadrant-card--${record.status}` : ""}`;
-      card.addEventListener("click", () => this.onSelectQuadrant?.(coord, record || null));
 
-      if (!record) {
+      if (items.length === 0) {
+        card.className = "quadrant-card";
+        card.addEventListener("click", () => this.onSelectQuadrant?.(coord, null));
         card.innerHTML = `
           <div class="quadrant-card__top">
             <span class="quadrant-card__coord">${coord}</span>
@@ -78,9 +86,13 @@ export class GridView {
           </div>
           <div></div>
         `;
-      } else {
+      } else if (items.length === 1) {
+        const record = items[0];
         const refDate = record.transplantDate || record.plantDate;
         const days = calculateDaysElapsed(refDate);
+
+        card.className = `quadrant-card quadrant-card--${record.status}`;
+        card.addEventListener("click", () => this.onSelectQuadrant?.(coord, record));
         card.innerHTML = `
           <div class="quadrant-card__top">
             <span class="quadrant-card__coord">${coord}</span>
@@ -91,6 +103,33 @@ export class GridView {
             <div class="quadrant-card__meta">
               <span>Plantio: ${formatDateBR(record.plantDate)} (${days}d)</span>
               <span>${record.method === "sementeira" ? "Sementeira" : "Direto no canteiro"}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const primary = items[0];
+        card.className = `quadrant-card quadrant-card--${primary.status} quadrant-card--multi`;
+        card.addEventListener("click", () => {
+          if (typeof this.onSelectQuadrantList === "function") {
+            this.onSelectQuadrantList(coord, items);
+          } else {
+            this.onSelectQuadrant?.(coord, primary);
+          }
+        });
+
+        const cropsPreview = items
+          .map((item) => this.escapeHTML(item.crop))
+          .join(" • ");
+
+        card.innerHTML = `
+          <div class="quadrant-card__top">
+            <span class="quadrant-card__coord">${coord}</span>
+            <span class="badge badge--canteiro">${items.length} cultivos</span>
+          </div>
+          <div>
+            <div class="quadrant-card__crop">${cropsPreview}</div>
+            <div class="quadrant-card__meta">
+              <span>Toque para gerenciar ou adicionar</span>
             </div>
           </div>
         `;
@@ -108,7 +147,7 @@ export class GridView {
     const seedlings = (Array.isArray(activeRecords) ? activeRecords : []).filter(
       (r) =>
         !r.archived &&
-        (r.status === "sementeira" || (r.quadrant === "SEM" && r.status !== "canteiro"))
+        (r.status === "sementeira" || (!r.quadrant || r.quadrant === "SEM") && r.status !== "canteiro")
     );
 
     this.seedlingListEl.innerHTML = "";
@@ -211,9 +250,12 @@ export class GridView {
     const normalizeStatus = (raw) => String(raw || "").trim().toLowerCase();
 
     const activeOnly = list.filter((r) => !r.archived);
-    const inBed = activeOnly.filter(
+    const inBedRecords = activeOnly.filter(
       (r) => r.bedId === bed?.id && normalizeStatus(r.status) === "canteiro"
-    ).length;
+    );
+    const occupiedQuadrantsCount = new Set(
+      inBedRecords.map((r) => r.quadrant).filter((q) => q && q !== "SEM")
+    ).size;
     const inSeedling = activeOnly.filter((r) => normalizeStatus(r.status) === "sementeira").length;
 
     const harvested = list.filter((r) => {
@@ -230,8 +272,8 @@ export class GridView {
       <div class="summary-card">
         <div>
           <div class="summary-card__title">No Canteiro</div>
-          <div class="summary-card__value summary-card__value--green">${inBed}</div>
-          <div class="summary-card__sub">${inBed} de ${totalQuadrants} quadrantes</div>
+          <div class="summary-card__value summary-card__value--green">${inBedRecords.length}</div>
+          <div class="summary-card__sub">${occupiedQuadrantsCount} de ${totalQuadrants} quadrantes</div>
         </div>
         <div class="summary-card__icon summary-card__icon--green" aria-hidden="true">
           <i data-lucide="layout-grid"></i>

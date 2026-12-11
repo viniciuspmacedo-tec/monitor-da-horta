@@ -144,6 +144,13 @@ export class Store {
     return (this.state.records || []).filter((r) => r.bedId === bedId && !r.archived);
   }
 
+  getActiveRecordsForQuadrant(bedId, quadrant) {
+    if (!quadrant || quadrant === "SEM") return [];
+    return (this.state.records || []).filter(
+      (r) => r.bedId === bedId && r.quadrant === quadrant && !r.archived
+    );
+  }
+
   _normalizeRecord(raw = {}, { idOverride = null, fallbackBedId = null } = {}) {
     const activeBed =
       (typeof this.getActiveBed === "function" ? this.getActiveBed() : null) ||
@@ -213,13 +220,13 @@ export class Store {
       filteredBeds.length > 0
         ? filteredBeds
         : [
-          {
-            id: `bed-${Date.now()}`,
-            name: "Canteiro Principal (1,2m²)",
-            rows: 3,
-            cols: 3
-          }
-        ];
+            {
+              id: `bed-${Date.now()}`,
+              name: "Canteiro Principal (1,2m²)",
+              rows: 3,
+              cols: 3
+            }
+          ];
 
     const nextActiveBedId =
       this.state.activeBedId === targetId

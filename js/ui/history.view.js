@@ -59,7 +59,7 @@ export class HistoryView {
       summaryEl.className = "history-batch__summary";
       summaryEl.innerHTML = `
         <div>
-          <strong>${sample.quadrant} — ${this.escapeHTML(sample.crop)}</strong>
+          <strong>${this.escapeHTML(sample.quadrant)} — ${this.escapeHTML(sample.crop)}</strong>
           <span class="badge badge--${sample.status}">${STATUS_LABELS[sample.status] || sample.status}</span>
           <span class="badge badge--neutral">${items.length} mudas/registros</span>
         </div>
@@ -96,8 +96,8 @@ export class HistoryView {
     }
 
     const labelText = badgePrefix
-      ? `${badgePrefix} • ${rec.quadrant} — ${this.escapeHTML(rec.crop)}`
-      : `${rec.quadrant} — ${this.escapeHTML(rec.crop)}`;
+      ? `${badgePrefix} • ${this.escapeHTML(rec.quadrant)} — ${this.escapeHTML(rec.crop)}`
+      : `${this.escapeHTML(rec.quadrant)} — ${this.escapeHTML(rec.crop)}`;
 
     item.innerHTML = `
       <div>

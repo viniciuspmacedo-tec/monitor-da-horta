@@ -2,15 +2,27 @@ import {
   STATUS_LABELS,
   generateCoordinates,
   calculateDaysElapsed,
-  formatDateBR
+  formatDateBR,
+  groupSimilarRecords
 } from "../services/horta.service.js";
 
 export class GridView {
-  constructor({ gridEl, summaryEl, dimensionLabelEl, onSelectQuadrant }) {
+  constructor({
+    gridEl,
+    summaryEl,
+    dimensionLabelEl,
+    seedlingListEl = null,
+    onSelectQuadrant,
+    onSelectRecord = null,
+    onDuplicateRecord = null
+  }) {
     this.gridEl = gridEl;
     this.summaryEl = summaryEl;
     this.dimensionLabelEl = dimensionLabelEl || null;
+    this.seedlingListEl = seedlingListEl || null;
     this.onSelectQuadrant = onSelectQuadrant;
+    this.onSelectRecord = onSelectRecord;
+    this.onDuplicateRecord = onDuplicateRecord;
   }
 
   render(bed, activeRecords, allRecords = null) {
@@ -24,14 +36,28 @@ export class GridView {
     const totalQuadrants = rows * cols;
 
     this.gridEl.style.setProperty("--grid-cols", String(cols));
-    this.gridEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;;
+    this.gridEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
 
     if (this.dimensionLabelEl) {
       this.dimensionLabelEl.textContent = `${rows}×${cols} (${totalQuadrants} quadrantes de 30×30 cm)`;
     }
 
     const coords = generateCoordinates(rows, cols);
-    const byCoord = new Map((activeRecords || []).map((r) => [r.quadrant, r]));
+    const activeList = Array.isArray(activeRecords) ? activeRecords : [];
+
+    // Apenas registros do canteiro ativo ocupam coordenadas na grade
+    const byCoord = new Map(
+      activeList
+        .filter(
+          (r) =>
+            !r.archived &&
+            r.bedId === bed.id &&
+            r.quadrant &&
+            r.quadrant !== "SEM" &&
+            r.status !== "sementeira"
+        )
+        .map((r) => [r.quadrant, r])
+    );
 
     this.gridEl.innerHTML = "";
 
@@ -39,7 +65,7 @@ export class GridView {
       const record = byCoord.get(coord);
       const card = document.createElement("article");
       card.className = `quadrant-card ${record ? `quadrant-card--${record.status}` : ""}`;
-      card.addEventListener("click", () => this.onSelectQuadrant(coord, record || null));
+      card.addEventListener("click", () => this.onSelectQuadrant?.(coord, record || null));
 
       if (!record) {
         card.innerHTML = `
@@ -58,7 +84,7 @@ export class GridView {
         card.innerHTML = `
           <div class="quadrant-card__top">
             <span class="quadrant-card__coord">${coord}</span>
-            <span class="badge badge--${record.status}">${STATUS_LABELS[record.status]}</span>
+            <span class="badge badge--${record.status}">${STATUS_LABELS[record.status] || record.status}</span>
           </div>
           <div>
             <div class="quadrant-card__crop">${this.escapeHTML(record.crop)}</div>
@@ -72,6 +98,109 @@ export class GridView {
 
       this.gridEl.appendChild(card);
     }
+
+    this.renderSeedlingGroups(activeList);
+  }
+
+  renderSeedlingGroups(activeRecords) {
+    if (!this.seedlingListEl) return;
+
+    const seedlings = (Array.isArray(activeRecords) ? activeRecords : []).filter(
+      (r) =>
+        !r.archived &&
+        (r.status === "sementeira" || (r.quadrant === "SEM" && r.status !== "canteiro"))
+    );
+
+    this.seedlingListEl.innerHTML = "";
+
+    if (!seedlings.length) {
+      this.seedlingListEl.innerHTML = `<p class="seedling-section__subtitle">Nenhuma muda na sementeira no momento.</p>`;
+      return;
+    }
+
+    const groups = groupSimilarRecords(seedlings);
+
+    const openSingle = (rec) => {
+      if (typeof this.onSelectRecord === "function") {
+        this.onSelectRecord(rec);
+      } else {
+        this.onSelectQuadrant?.(rec.quadrant || "SEM", rec);
+      }
+    };
+
+    const triggerDuplicate = (rec) => {
+      if (typeof this.onDuplicateRecord === "function") {
+        this.onDuplicateRecord(rec);
+        return;
+      }
+
+      const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...cloneData } = rec || {};
+      this.onSelectQuadrant?.(rec.quadrant || "SEM", null, {
+        ...cloneData,
+        status: "sementeira",
+        method: "sementeira",
+        quantity: 1
+      });
+    };
+
+    for (const group of groups) {
+      const { sample, items } = group;
+      const box = document.createElement("article");
+      box.className = "seedling-batch";
+
+      if (items.length === 1) {
+        const days = calculateDaysElapsed(sample.plantDate);
+        box.innerHTML = `
+          <div class="seedling-batch__header">
+            <div>
+              <strong>${this.escapeHTML(sample.crop)}</strong>
+              <span class="badge badge--sementeira">1 muda</span>
+              <div class="quadrant-card__meta">Plantio: ${formatDateBR(sample.plantDate)} (${days}d)</div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="btn btn--secondary btn--sm" type="button" data-action="manage">Gerenciar</button>
+              <button class="btn btn--ghost btn--sm" type="button" data-action="duplicate">Duplicar</button>
+            </div>
+          </div>
+        `;
+
+        box.querySelector('[data-action="manage"]')?.addEventListener("click", () => openSingle(sample));
+        box.querySelector('[data-action="duplicate"]')?.addEventListener("click", () => triggerDuplicate(sample));
+
+        this.seedlingListEl.appendChild(box);
+        continue;
+      }
+
+      const days = calculateDaysElapsed(sample.plantDate);
+      box.innerHTML = `
+        <div class="seedling-batch__header">
+          <div>
+            <strong>${this.escapeHTML(sample.crop)}</strong>
+            <span class="badge badge--sementeira">${items.length} mudas</span>
+            <div class="quadrant-card__meta">Plantio: ${formatDateBR(sample.plantDate)} (${days}d)</div>
+          </div>
+          <button class="btn btn--primary btn--sm" type="button" data-action="first">Transplantar / Editar 1ª</button>
+        </div>
+        <details class="seedling-batch__details">
+          <summary>Ver todas as ${items.length} unidades</summary>
+          <div class="seedling-batch__list"></div>
+        </details>
+      `;
+
+      box.querySelector('[data-action="first"]')?.addEventListener("click", () => openSingle(items[0]));
+
+      const listContainer = box.querySelector(".seedling-batch__list");
+      items.forEach((rec, index) => {
+        const rowBtn = document.createElement("button");
+        rowBtn.type = "button";
+        rowBtn.className = "btn btn--ghost btn--sm";
+        rowBtn.textContent = `Muda #${index + 1}${rec.notes ? ` — ${rec.notes.slice(0, 30)}` : ""}`;
+        rowBtn.addEventListener("click", () => openSingle(rec));
+        listContainer?.appendChild(rowBtn);
+      });
+
+      this.seedlingListEl.appendChild(box);
+    }
   }
 
   renderSummary(bed, records) {
@@ -82,7 +211,9 @@ export class GridView {
     const normalizeStatus = (raw) => String(raw || "").trim().toLowerCase();
 
     const activeOnly = list.filter((r) => !r.archived);
-    const inBed = activeOnly.filter((r) => normalizeStatus(r.status) === "canteiro").length;
+    const inBed = activeOnly.filter(
+      (r) => r.bedId === bed?.id && normalizeStatus(r.status) === "canteiro"
+    ).length;
     const inSeedling = activeOnly.filter((r) => normalizeStatus(r.status) === "sementeira").length;
 
     const harvested = list.filter((r) => {

@@ -43,3 +43,39 @@ export function formatDateBR(isoDate) {
 export function getTodayISO() {
   return new Date().toISOString().slice(0, 10);
 }
+
+export function groupSimilarRecords(records = []) {
+  const groupsMap = new Map();
+
+  for (const record of records) {
+    const status = record.status || "";
+    const outcomePart =
+      status === "colhido"
+        ? `colhido:${record.harvestDate || ""}`
+        : status === "falhou"
+          ? `falhou:${record.failureDate || ""}:${record.failureReason || ""}`
+          : status === "canteiro"
+            ? `canteiro:${record.transplantDate || ""}`
+            : "sementeira";
+
+    const key = [
+      (record.crop || "").trim().toLowerCase(),
+      status,
+      record.quadrant || "SEM",
+      record.method || "",
+      record.plantDate || "",
+      outcomePart
+    ].join("|");
+
+    if (!groupsMap.has(key)) {
+      groupsMap.set(key, {
+        key,
+        sample: record,
+        items: []
+      });
+    }
+    groupsMap.get(key).items.push(record);
+  }
+
+  return Array.from(groupsMap.values());
+}

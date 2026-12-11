@@ -1,4 +1,9 @@
-import { STATUS_LABELS, FAILURE_REASONS, formatDateBR } from "../services/horta.service.js";
+import {
+  STATUS_LABELS,
+  FAILURE_REASONS,
+  formatDateBR,
+  groupSimilarRecords
+} from "../services/horta.service.js";
 
 export class HistoryView {
   constructor({ listEl, searchInput, statusSelect, onEditRecord }) {
@@ -37,41 +42,81 @@ export class HistoryView {
     }
 
     this.listEl.innerHTML = "";
-    for (const rec of filtered) {
-      const item = document.createElement("article");
-      item.className = "history-item";
+    const groups = groupSimilarRecords(filtered);
 
-      const extraDetails = [];
-      if (rec.method === "sementeira" && rec.transplantDate) {
-        extraDetails.push(`Transferido em ${formatDateBR(rec.transplantDate)}`);
-      }
-      if (rec.status === "colhido" && rec.harvestDate) {
-        extraDetails.push(`Colhido em ${formatDateBR(rec.harvestDate)}`);
-      }
-      if (rec.status === "falhou") {
-        const reason = FAILURE_REASONS[rec.failureReason] || "Motivo não especificado";
-        extraDetails.push(`Falha (${formatDateBR(rec.failureDate)}): ${reason}`);
+    for (const group of groups) {
+      const { sample, items } = group;
+
+      if (items.length === 1) {
+        this.listEl.appendChild(this.createRecordArticle(sample));
+        continue;
       }
 
-      item.innerHTML = `
+      const detailsEl = document.createElement("details");
+      detailsEl.className = "history-batch";
+
+      const summaryEl = document.createElement("summary");
+      summaryEl.className = "history-batch__summary";
+      summaryEl.innerHTML = `
         <div>
-          <div>
-            <strong>${rec.quadrant} — ${this.escapeHTML(rec.crop)}</strong>
-            <span class="badge badge--${rec.status}">${STATUS_LABELS[rec.status]}</span>
-            ${rec.archived ? `<span class="badge badge--neutral">Ciclo Arquivado</span>` : ""}
-          </div>
-          <div class="quadrant-card__meta">
-            Plantio: ${formatDateBR(rec.plantDate)} (${rec.method === "sementeira" ? "Sementeira" : "Direto"})
-            ${extraDetails.length ? ` • ${extraDetails.join(" • ")}` : ""}
-          </div>
-          ${rec.notes ? `<p style="margin:0.4rem 0 0;font-size:0.875rem;white-space:pre-line;">${this.escapeHTML(rec.notes)}</p>` : ""}
+          <strong>${sample.quadrant} — ${this.escapeHTML(sample.crop)}</strong>
+          <span class="badge badge--${sample.status}">${STATUS_LABELS[sample.status] || sample.status}</span>
+          <span class="badge badge--neutral">${items.length} mudas/registros</span>
         </div>
-        <button class="btn btn--secondary" type="button">Editar</button>
+        <small class="subtitle">Plantio: ${formatDateBR(sample.plantDate)}</small>
       `;
 
-      item.querySelector("button")?.addEventListener("click", () => this.onEditRecord?.(rec));
-      this.listEl.appendChild(item);
+      const itemsContainer = document.createElement("div");
+      itemsContainer.className = "history-batch__items";
+
+      items.forEach((rec, idx) => {
+        itemsContainer.appendChild(this.createRecordArticle(rec, `#${idx + 1}`));
+      });
+
+      detailsEl.appendChild(summaryEl);
+      detailsEl.appendChild(itemsContainer);
+      this.listEl.appendChild(detailsEl);
     }
+  }
+
+  createRecordArticle(rec, badgePrefix = "") {
+    const item = document.createElement("article");
+    item.className = "history-item";
+
+    const extraDetails = [];
+    if (rec.method === "sementeira" && rec.transplantDate) {
+      extraDetails.push(`Transferido em ${formatDateBR(rec.transplantDate)}`);
+    }
+    if (rec.status === "colhido" && rec.harvestDate) {
+      extraDetails.push(`Colhido em ${formatDateBR(rec.harvestDate)}`);
+    }
+    if (rec.status === "falhou") {
+      const reason = FAILURE_REASONS[rec.failureReason] || "Motivo não especificado";
+      extraDetails.push(`Falha (${formatDateBR(rec.failureDate)}): ${reason}`);
+    }
+
+    const labelText = badgePrefix
+      ? `${badgePrefix} • ${rec.quadrant} — ${this.escapeHTML(rec.crop)}`
+      : `${rec.quadrant} — ${this.escapeHTML(rec.crop)}`;
+
+    item.innerHTML = `
+      <div>
+        <div>
+          <strong>${labelText}</strong>
+          <span class="badge badge--${rec.status}">${STATUS_LABELS[rec.status] || rec.status}</span>
+          ${rec.archived ? `<span class="badge badge--neutral">Ciclo Arquivado</span>` : ""}
+        </div>
+        <div class="quadrant-card__meta">
+          Plantio: ${formatDateBR(rec.plantDate)} (${rec.method === "sementeira" ? "Sementeira" : "Direto"})
+          ${extraDetails.length ? ` • ${extraDetails.join(" • ")}` : ""}
+        </div>
+        ${rec.notes ? `<p style="margin:0.4rem 0 0;font-size:0.875rem;white-space:pre-line;">${this.escapeHTML(rec.notes)}</p>` : ""}
+      </div>
+      <button class="btn btn--secondary" type="button">Editar</button>
+    `;
+
+    item.querySelector("button")?.addEventListener("click", () => this.onEditRecord?.(rec));
+    return item;
   }
 
   escapeHTML(str) {

@@ -28,10 +28,15 @@ export class Store {
     try {
       const saved = this.storage ? await this.storage.load() : null;
       if (saved && Array.isArray(saved.beds) && saved.beds.length > 0) {
+        const activeBedId = saved.activeBedId || saved.beds[0].id;
+        const normalizedRecords = Array.isArray(saved.records)
+          ? saved.records.map((r) => this._normalizeRecord(r, { fallbackBedId: activeBedId }))
+          : [];
+
         this.state = {
           beds: saved.beds,
-          activeBedId: saved.activeBedId || saved.beds[0].id,
-          records: Array.isArray(saved.records) ? saved.records : []
+          activeBedId,
+          records: normalizedRecords
         };
       }
     } catch (err) {
@@ -52,8 +57,11 @@ export class Store {
   }
 
   async setActiveBed(bedId) {
-    this.state.activeBedId = bedId;
-    this.persist();
+    this.state = {
+      ...this.state,
+      activeBedId: bedId
+    };
+    await this.persist();
   }
 
   async addBed(name, rows = 3, cols = 3) {
@@ -70,8 +78,12 @@ export class Store {
       cols: cleanCols
     };
 
-    this.state.beds = Array.isArray(this.state.beds) ? [...this.state.beds, newBed] : [newBed];
-    this.state.activeBedId = newBed.id;
+    const currentBeds = Array.isArray(this.state.beds) ? this.state.beds : [];
+    this.state = {
+      ...this.state,
+      beds: [...currentBeds, newBed],
+      activeBedId: newBed.id
+    };
 
     await this.persist();
   }
@@ -81,7 +93,11 @@ export class Store {
     const bed = this.getActiveBed();
     if (!bed || !cleanName) return;
 
-    bed.name = cleanName;
+    this.state = {
+      ...this.state,
+      beds: this.state.beds.map((b) => (b.id === bed.id ? { ...b, name: cleanName } : b))
+    };
+
     await this.persist();
   }
 
@@ -100,42 +116,23 @@ export class Store {
     const bed = this.getActiveBed();
     if (!bed) return;
 
-    bed.rows = cleanRows;
-    bed.cols = cleanCols;
-
-    await this.persist();
-  }
-
-  async deleteActiveBed(bedId = null) {
-    const targetId = bedId || this.getActiveBed()?.id;
-    if (!targetId || !Array.isArray(this.state.beds)) return;
-
-    const remainingBeds = this.state.beds.filter((b) => b.id !== targetId);
-    this.state.records = (this.state.records || []).filter((r) => r.bedId !== targetId);
-
-    if (remainingBeds.length > 0) {
-      this.state.beds = remainingBeds;
-      if (this.state.activeBedId === targetId) {
-        this.state.activeBedId = remainingBeds[0].id;
-      }
-    } else {
-      const fallbackBed = {
-        id: `bed-${Date.now()}`,
-        name: "Canteiro 1",
-        rows: 3,
-        cols: 3
-      };
-      this.state.beds = [fallbackBed];
-      this.state.activeBedId = fallbackBed.id;
-    }
+    this.state = {
+      ...this.state,
+      beds: this.state.beds.map((b) =>
+        b.id === bed.id ? { ...b, rows: cleanRows, cols: cleanCols } : b
+      )
+    };
 
     await this.persist();
   }
 
   getActiveBed() {
     if (!Array.isArray(this.state.beds) || this.state.beds.length === 0) {
-      this.state.beds = [{ id: "bed-1", name: "Canteiro Principal", rows: 3, cols: 3 }];
-      this.state.activeBedId = "bed-1";
+      this.state = {
+        ...this.state,
+        beds: [{ id: "bed-1", name: "Canteiro Principal", rows: 3, cols: 3 }],
+        activeBedId: "bed-1"
+      };
     }
     return (
       this.state.beds.find((b) => b.id === this.state.activeBedId) ||
@@ -147,41 +144,190 @@ export class Store {
     return (this.state.records || []).filter((r) => r.bedId === bedId && !r.archived);
   }
 
-  async saveRecord(recordData) {
-    const normalizedStatus = String(recordData.status || "").trim().toLowerCase();
-    const shouldArchive = normalizedStatus === "colhido" || normalizedStatus === "falhou";
+  _normalizeRecord(raw = {}, { idOverride = null, fallbackBedId = null } = {}) {
+    const activeBed =
+      (typeof this.getActiveBed === "function" ? this.getActiveBed() : null) ||
+      this.state?.beds?.[0] ||
+      null;
 
-    const idx = this.state.records.findIndex((r) => r.id === recordData.id);
-    if (idx >= 0) {
-      this.state.records[idx] = {
-        ...this.state.records[idx],
-        ...recordData,
-        archived: shouldArchive
-      };
-    } else {
-      this.state.records.push({
-        ...recordData,
-        id: `rec-${Date.now()}`,
-        bedId: this.getActiveBed().id,
-        archived: shouldArchive
-      });
-    }
+    const status = String(raw.status || "canteiro").trim();
+    const method = String(raw.method || (status === "sementeira" ? "sementeira" : "direto")).trim();
+    const quadrant =
+      status === "sementeira" && method === "sementeira"
+        ? "SEM"
+        : String(raw.quadrant || "SEM").trim() || "SEM";
+
+    const isSeedlingRecord =
+      status === "sementeira" || ((!quadrant || quadrant === "SEM") && status !== "canteiro");
+
+    const bedId = isSeedlingRecord
+      ? null
+      : String(raw.bedId || fallbackBedId || activeBed?.id || "bed-1").trim();
+
+    const isSeedlingMethod = method === "sementeira";
+    const shouldArchive =
+      typeof raw.archived === "boolean"
+        ? raw.archived
+        : status === "colhido" || status === "falhou";
+
+    const existingRecord =
+      !idOverride && raw.id && Array.isArray(this.state?.records)
+        ? this.state.records.find((r) => r.id === raw.id) || null
+        : null;
+
+    const id =
+      idOverride ||
+      (raw.id ? String(raw.id).trim() : "") ||
+      `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    return {
+      id,
+      bedId,
+      quadrant,
+      crop: String(raw.crop || "").trim(),
+      status,
+      method,
+      plantDate: String(raw.plantDate || existingRecord?.plantDate || "").trim(),
+      transplantDate: isSeedlingMethod ? String(raw.transplantDate || "").trim() : "",
+      seedlingSize: isSeedlingMethod ? String(raw.seedlingSize || "").trim() : "",
+      harvestDate: status === "colhido" ? String(raw.harvestDate || "").trim() : "",
+      failureDate: status === "falhou" ? String(raw.failureDate || "").trim() : "",
+      failureReason: status === "falhou" ? String(raw.failureReason || "").trim() : "",
+      substrate: String(raw.substrate || "").trim(),
+      notes: String(raw.notes || "").trim(),
+      archived: shouldArchive,
+      createdAt: existingRecord?.createdAt || raw.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  async deleteActiveBed(bedId) {
+    const beds = Array.isArray(this.state?.beds) ? this.state.beds : [];
+    const currentActive = this.getActiveBed();
+    const targetId = bedId || currentActive?.id;
+    if (!targetId) return;
+
+    const filteredBeds = beds.filter((b) => b.id !== targetId);
+
+    const remainingBeds =
+      filteredBeds.length > 0
+        ? filteredBeds
+        : [
+          {
+            id: `bed-${Date.now()}`,
+            name: "Canteiro Principal (1,2m²)",
+            rows: 3,
+            cols: 3
+          }
+        ];
+
+    const nextActiveBedId =
+      this.state.activeBedId === targetId
+        ? remainingBeds[0].id
+        : this.state.activeBedId;
+
+    const isSeedling = (r) =>
+      r.status === "sementeira" || (r.quadrant === "SEM" && r.status !== "canteiro");
+
+    const remainingRecords = (Array.isArray(this.state?.records) ? this.state.records : []).filter(
+      (r) => isSeedling(r) || r.bedId !== targetId
+    );
+
+    this.state = {
+      ...this.state,
+      beds: remainingBeds,
+      activeBedId: nextActiveBedId,
+      records: remainingRecords
+    };
+
     await this.persist();
   }
 
-  async archiveRecord(recordId) {
-    const record = this.state.records.find((r) => r.id === recordId);
-    if (record) {
-      record.archived = true;
-      await this.persist();
+  async saveRecord(recordData = {}) {
+    const { quantity: _ignoredQty, ...cleanInput } = recordData || {};
+    const normalized = this._normalizeRecord(cleanInput);
+
+    const currentRecords = Array.isArray(this.state?.records) ? this.state.records : [];
+    const exists = currentRecords.some((r) => r.id === normalized.id);
+
+    const nextRecords = exists
+      ? currentRecords.map((r) => (r.id === normalized.id ? normalized : r))
+      : [normalized, ...currentRecords];
+
+    this.state = {
+      ...this.state,
+      records: nextRecords
+    };
+
+    await this.persist();
+    return normalized;
+  }
+
+  async saveManyRecords(baseData = {}, quantity = 1) {
+    const count =
+      Number.isFinite(Number(quantity)) && Number(quantity) > 1
+        ? Math.min(Math.floor(Number(quantity)), 500)
+        : 1;
+
+    const { quantity: _ignoredQty, id: _ignoredId, ...cleanBase } = baseData || {};
+
+    if (count === 1) {
+      return this.saveRecord(cleanBase);
     }
+
+    const activeBed =
+      (typeof this.getActiveBed === "function" ? this.getActiveBed() : null) ||
+      this.state?.beds?.[0] ||
+      null;
+
+    const createdRecords = [];
+    const baseTimestamp = Date.now();
+
+    for (let i = 0; i < count; i += 1) {
+      const idOverride = `rec-${baseTimestamp}-${i}-${Math.random().toString(36).slice(2, 6)}`;
+      createdRecords.push(
+        this._normalizeRecord(cleanBase, {
+          idOverride,
+          fallbackBedId: activeBed?.id || "bed-1"
+        })
+      );
+    }
+
+    const currentRecords = Array.isArray(this.state?.records) ? this.state.records : [];
+    this.state = {
+      ...this.state,
+      records: [...createdRecords, ...currentRecords]
+    };
+
+    await this.persist();
+    return createdRecords;
+  }
+
+  async archiveRecord(recordId) {
+    const exists = (this.state.records || []).some((r) => r.id === recordId);
+    if (!exists) return;
+
+    this.state = {
+      ...this.state,
+      records: this.state.records.map((r) =>
+        r.id === recordId ? { ...r, archived: true, updatedAt: new Date().toISOString() } : r
+      )
+    };
+    await this.persist();
   }
 
   async replaceAll(newData) {
+    const nextBeds =
+      Array.isArray(newData?.beds) && newData.beds.length ? newData.beds : this.state.beds;
+    const nextActiveBedId = newData?.activeBedId || (nextBeds?.[0]?.id ?? "bed-1");
+    const nextRecords = Array.isArray(newData?.records)
+      ? newData.records.map((r) => this._normalizeRecord(r, { fallbackBedId: nextActiveBedId }))
+      : [];
+
     this.state = {
-      beds: Array.isArray(newData.beds) && newData.beds.length ? newData.beds : this.state.beds,
-      activeBedId: newData.activeBedId || (newData.beds?.[0]?.id ?? "bed-1"),
-      records: Array.isArray(newData.records) ? newData.records : []
+      beds: nextBeds,
+      activeBedId: nextActiveBedId,
+      records: nextRecords
     };
     await this.persist();
   }

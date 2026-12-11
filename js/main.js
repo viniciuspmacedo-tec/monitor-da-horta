@@ -18,12 +18,13 @@ const activeStorage =
 
 const store = new Store(activeStorage);
 
-const summaryEl = document.getElementById("summary-bar");
+const summaryEl = document.getElementById("summary-bar") || document.getElementById("summary-cards");
 const gridEl = document.getElementById("horta-grid");
 const dimensionLabelEl = document.getElementById("bed-dimension-label");
 
 const tabGrid = document.getElementById("tab-grid");
 const tabHistory = document.getElementById("tab-history");
+const viewGridWrapper = document.getElementById("view-grid-wrapper");
 const viewGrid = document.getElementById("view-grid");
 const viewHistory = document.getElementById("view-history");
 
@@ -61,6 +62,16 @@ const authErrorEl = document.getElementById("auth-error");
 const btnCloseAuth = document.getElementById("btn-close-auth");
 const btnCancelAuth = document.getElementById("btn-cancel-auth");
 const btnSubmitAuth = document.getElementById("btn-submit-auth");
+
+const seedlingListEl = document.querySelector("#seedling-list");
+
+function isSeedlingEntry(record) {
+  return Boolean(
+    record &&
+    (record.status === "sementeira" ||
+      (record.quadrant === "SEM" && record.status !== "canteiro"))
+  );
+}
 
 function renderIcons() {
   try {
@@ -203,7 +214,9 @@ function setActiveTab(tabName) {
     tabHistory.setAttribute("aria-selected", String(!isGrid));
   }
 
-  if (viewGrid) {
+  if (viewGridWrapper) {
+    viewGridWrapper.hidden = !isGrid;
+  } else if (viewGrid) {
     viewGrid.hidden = !isGrid;
   }
 
@@ -230,8 +243,27 @@ try {
       };
     },
     onSave: async (data) => {
+      const { quantity = 1, ...recordData } = data || {};
+      const qty =
+        Number.isFinite(Number(quantity)) && Number(quantity) > 1
+          ? Math.floor(Number(quantity))
+          : 1;
+
+      if (qty > 1 && typeof store.saveManyRecords === "function") {
+        await store.saveManyRecords(recordData, qty);
+        return;
+      }
+
+      if (qty > 1 && typeof store.saveRecord === "function") {
+        for (let i = 0; i < qty; i += 1) {
+          const { id: _id, ...withoutId } = recordData;
+          await store.saveRecord(withoutId);
+        }
+        return;
+      }
+
       if (typeof store.saveRecord === "function") {
-        await store.saveRecord(data);
+        await store.saveRecord(recordData);
       }
     },
     onArchive: async (id) => {
@@ -250,10 +282,20 @@ try {
     gridEl,
     summaryEl,
     dimensionLabelEl,
+    seedlingListEl,
     onSelectQuadrant: (coord, record) => {
-      modalView?.open(coord, record || null, {
-        status: "canteiro",
-        method: "direto"
+      modalView?.open(coord, record);
+    },
+    onSelectRecord: (record) => {
+      modalView?.open(record.quadrant || "SEM", record);
+    },
+    onDuplicateRecord: (record) => {
+      const { id: _ignoredId, createdAt: _createdAt, updatedAt: _updatedAt, ...templateData } = record || {};
+      modalView?.open(record.quadrant || "SEM", null, {
+        ...templateData,
+        status: "sementeira",
+        method: "sementeira",
+        quantity: 1
       });
     }
   });
@@ -300,15 +342,24 @@ function renderAll(state) {
     if (selectRows) selectRows.value = String(activeBed.rows || 3);
     if (selectCols) selectCols.value = String(activeBed.cols || 3);
 
-    const activeRecords =
-      typeof store.getActiveRecordsForBed === "function"
-        ? store.getActiveRecordsForBed(activeBed.id)
-        : (currentState.records || []).filter((r) => r.bedId === activeBed.id && !r.archived);
+    const allRecords = Array.isArray(currentState.records) ? currentState.records : [];
 
-    const allBedRecords = (currentState.records || []).filter((r) => r.bedId === activeBed.id);
+    const bedActiveRecords = allRecords.filter(
+      (r) => !r.archived && r.bedId === activeBed.id && !isSeedlingEntry(r)
+    );
 
-    gridView?.render?.(activeBed, activeRecords, allBedRecords);
-    historyView?.render?.(allBedRecords);
+    const seedlingActiveRecords = allRecords.filter(
+      (r) => !r.archived && isSeedlingEntry(r)
+    );
+
+    const activeRecordsForGrid = [...bedActiveRecords, ...seedlingActiveRecords];
+
+    const relevantRecords = allRecords.filter(
+      (r) => r.bedId === activeBed.id || isSeedlingEntry(r)
+    );
+
+    gridView?.render?.(activeBed, activeRecordsForGrid, relevantRecords);
+    historyView?.render?.(relevantRecords);
     renderIcons();
   } catch (err) {
     console.error("Erro em renderAll:", err);
@@ -357,7 +408,7 @@ btnSaveBedConfig?.addEventListener("click", async () => {
 });
 
 btnNewBed?.addEventListener("click", async () => {
-  const name = prompt("Nome do novo canteiro (ex: Canteiro 2 - Temperos):");
+  const name = prompt("Nome do novo canteiro (ex: Temperos):");
   if (name && name.trim()) {
     await store.addBed?.(name.trim());
     if (bedConfigPanel) {
@@ -371,17 +422,25 @@ btnDeleteBed?.addEventListener("click", async () => {
   const activeBed = typeof store.getActiveBed === "function" ? store.getActiveBed() : null;
   if (!activeBed) return;
 
-  const confirmed = confirm(
-    `Excluir o canteiro "${activeBed.name}" e todos os registros vinculados a ele? Essa ação não pode ser desfeita.`
-  );
+  const isLastBed = (store.state?.beds?.length || 0) <= 1;
+  const msg = isLastBed
+    ? `Excluir o canteiro "${activeBed.name}" e os registros vinculados a ele? Um novo canteiro padrão será criado e a sementeira será mantida.`
+    : `Excluir o canteiro "${activeBed.name}" e os registros vinculados a ele? A sementeira será mantida.`;
+
+  const confirmed = confirm(msg);
   if (!confirmed) return;
 
-  await store.deleteActiveBed?.(activeBed.id);
+  try {
+    await store.deleteActiveBed?.(activeBed.id);
 
-  if (bedConfigPanel) {
-    bedConfigPanel.hidden = true;
+    if (bedConfigPanel) {
+      bedConfigPanel.hidden = true;
+    }
+    btnToggleBedConfig?.setAttribute("aria-expanded", "false");
+  } catch (err) {
+    console.error("Erro ao excluir canteiro:", err);
+    alert(err?.message || "Não foi possível excluir o canteiro.");
   }
-  btnToggleBedConfig?.setAttribute("aria-expanded", "false");
 });
 
 function bindBackupEvents() {

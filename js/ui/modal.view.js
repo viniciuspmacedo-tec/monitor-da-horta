@@ -1,12 +1,13 @@
 import { getTodayISO, formatDateBR, generateCoordinates } from "../services/horta.service.js";
 
 export class ModalView {
-  constructor({ dialogEl, formEl, getBedContext, onSave, onArchive }) {
+  constructor({ dialogEl, formEl, getBedContext, onSave, onArchive, onDuplicate }) {
     this.dialogEl = dialogEl;
     this.formEl = formEl;
     this.getBedContext = getBedContext;
     this.onSave = onSave;
     this.onArchive = onArchive;
+    this.onDuplicate = onDuplicate;
 
     this.fields = {
       quadrant: formEl.querySelector("#field-quadrant"),
@@ -14,6 +15,7 @@ export class ModalView {
       crop: formEl.querySelector("#field-crop"),
       status: formEl.querySelector("#field-status"),
       method: formEl.querySelector("#field-method"),
+      quantity: formEl.querySelector("#field-quantity") || formEl.querySelector("#input-quantity"),
       plantDate: formEl.querySelector("#field-plant-date"),
       transplantDate: formEl.querySelector("#field-transplant-date"),
       seedlingSize: formEl.querySelector("#field-seedling-size"),
@@ -25,11 +27,17 @@ export class ModalView {
     };
 
     this.groups = {
+      quantity:
+        formEl.querySelector("#group-quantity") ||
+        formEl.querySelector("#quantity-group") ||
+        this.fields.quantity?.closest(".form-group") ||
+        null,
       transplant: formEl.querySelector("#group-transplant"),
       harvest: formEl.querySelector("#group-harvest"),
       failure: formEl.querySelector("#group-failure")
     };
 
+    this.btnDuplicate = formEl.querySelector("#btn-duplicate-record");
     this.titleEl = formEl.querySelector("#modal-title");
     this.targetQuadrantOnOpen = null;
     this.isNewSeedlingFlow = false;
@@ -75,6 +83,33 @@ export class ModalView {
       }
 
       this.syncConditionalFields();
+    });
+
+    this.btnDuplicate?.addEventListener("click", () => {
+      const currentData = this.collectFormData();
+      delete currentData.id;
+      delete currentData.quantity;
+
+      if (typeof this.onDuplicate === "function") {
+        this.onDuplicate(currentData);
+        return;
+      }
+
+      this.fields.recordId.value = "";
+      if (this.groups.quantity) {
+        this.groups.quantity.hidden = false;
+      }
+      if (this.fields.quantity) {
+        this.fields.quantity.disabled = false;
+        this.fields.quantity.value = "1";
+        this.fields.quantity.focus();
+      }
+      if (this.btnDuplicate) {
+        this.btnDuplicate.hidden = true;
+      }
+      const quad = this.fields.quadrant?.value || "SEM";
+      this.titleEl.textContent =
+        quad === "SEM" ? "Duplicar Sementeira" : `Quadrante ${quad} — Duplicar Registro`;
     });
 
     this.formEl.querySelector("#btn-close-modal")?.addEventListener("click", () => this.close());
@@ -124,11 +159,13 @@ export class ModalView {
   open(quadrant, record = null, preset = {}) {
     this.formEl.reset();
     this.targetQuadrantOnOpen = quadrant || "SEM";
-    this.fields.recordId.value = record?.id || "";
+    const isEditing = Boolean(record?.id);
+    const seed = preset || {};
+    this.fields.recordId.value = isEditing ? record.id : "";
 
     const isNewSeedlingFlow =
-      !record &&
-      (preset?.status === "sementeira" || preset?.method === "sementeira" || quadrant === "SEM");
+      !isEditing &&
+      (seed.status === "sementeira" || seed.method === "sementeira" || quadrant === "SEM");
 
     this.isNewSeedlingFlow = isNewSeedlingFlow;
 
@@ -136,17 +173,39 @@ export class ModalView {
       ? "SEM"
       : record
         ? record.quadrant
-        : quadrant || "SEM";
+        : seed.quadrant || quadrant || "SEM";
 
-    this.populateQuadrantOptions(initialQuadrant, record?.id || null);
+    this.populateQuadrantOptions(initialQuadrant, isEditing ? record.id : null);
 
-    this.titleEl.textContent = record
+    const isDuplicating = !isEditing && Boolean(seed.crop);
+
+    this.titleEl.textContent = isEditing
       ? `${record.quadrant === "SEM" ? "Sementeira" : `Quadrante ${record.quadrant}`} — Editar Registro`
-      : isNewSeedlingFlow
-        ? "Nova Sementeira"
-        : quadrant && quadrant !== "SEM"
-          ? `Quadrante ${quadrant} — Novo Plantio`
-          : "Novo Registro";
+      : isDuplicating
+        ? isNewSeedlingFlow
+          ? "Duplicar Sementeira"
+          : `Quadrante ${initialQuadrant} — Duplicar Registro`
+        : isNewSeedlingFlow
+          ? "Nova Sementeira"
+          : quadrant && quadrant !== "SEM"
+            ? `Quadrante ${quadrant} — Novo Plantio`
+            : "Novo Registro";
+
+    if (this.groups.quantity) {
+      this.groups.quantity.hidden = isEditing;
+    }
+    if (this.fields.quantity) {
+      this.fields.quantity.disabled = isEditing;
+      const presetQty = Number(seed.quantity);
+      this.fields.quantity.value =
+        !isEditing && Number.isFinite(presetQty) && presetQty >= 1
+          ? String(Math.floor(presetQty))
+          : "1";
+    }
+
+    if (this.btnDuplicate) {
+      this.btnDuplicate.hidden = !isEditing;
+    }
 
     if (record) {
       this.fields.crop.value = record.crop || "";
@@ -161,21 +220,27 @@ export class ModalView {
       this.fields.substrate.value = record.substrate || "";
       this.fields.notes.value = record.notes || "";
     } else if (isNewSeedlingFlow) {
-      this.fields.status.value = "sementeira";
-      this.fields.method.value = "sementeira";
+      this.fields.crop.value = seed.crop || "";
+      this.fields.status.value = seed.status || "sementeira";
+      this.fields.method.value = seed.method || "sementeira";
       this.fields.quadrant.value = "SEM";
-      this.fields.plantDate.value = getTodayISO();
-      this.fields.transplantDate.value = "";
-      this.fields.seedlingSize.value = "";
+      this.fields.plantDate.value = seed.plantDate || getTodayISO();
+      this.fields.transplantDate.value = seed.transplantDate || "";
+      this.fields.seedlingSize.value = seed.seedlingSize || "";
       this.fields.harvestDate.value = "";
       this.fields.failureDate.value = "";
       this.fields.failureReason.value = "";
+      this.fields.substrate.value = seed.substrate || "";
+      this.fields.notes.value = seed.notes || "";
     } else {
-      this.fields.status.value = preset.status || "canteiro";
-      this.fields.method.value = preset.method || "direto";
-      this.fields.plantDate.value = getTodayISO();
-      this.fields.transplantDate.value = "";
-      this.fields.seedlingSize.value = "";
+      this.fields.crop.value = seed.crop || "";
+      this.fields.status.value = seed.status || "canteiro";
+      this.fields.method.value = seed.method || "direto";
+      this.fields.plantDate.value = seed.plantDate || getTodayISO();
+      this.fields.transplantDate.value = seed.transplantDate || "";
+      this.fields.seedlingSize.value = seed.seedlingSize || "";
+      this.fields.substrate.value = seed.substrate || "";
+      this.fields.notes.value = seed.notes || "";
     }
 
     this.syncConditionalFields();
@@ -191,7 +256,6 @@ export class ModalView {
     const method = this.fields.method?.value || "direto";
     const today = getTodayISO();
 
-    // Mantém Status, Tipo de Plantio e Quadrante visíveis para decidir destino livremente
     [this.fields.status, this.fields.method, this.fields.quadrant].forEach((field) => {
       const group = field?.closest(".form-group");
       if (group) {
@@ -254,6 +318,11 @@ export class ModalView {
     const chosenQuadrant = this.fields.quadrant.value || "SEM";
     const status = this.fields.status.value;
     const shouldArchive = status === "colhido" || status === "falhou";
+    const isEditing = Boolean(this.fields.recordId.value);
+
+    const rawQty = Number(this.fields.quantity?.value || 1);
+    const quantity =
+      !isEditing && Number.isFinite(rawQty) && rawQty >= 1 ? Math.floor(rawQty) : 1;
 
     const data = {
       quadrant: chosenQuadrant,
@@ -268,10 +337,11 @@ export class ModalView {
       failureReason: status === "falhou" ? this.fields.failureReason.value : "",
       substrate: this.fields.substrate.value.trim(),
       notes: this.fields.notes.value.trim(),
-      archived: shouldArchive
+      archived: shouldArchive,
+      quantity
     };
 
-    if (this.fields.recordId.value) {
+    if (isEditing) {
       data.id = this.fields.recordId.value;
     }
 

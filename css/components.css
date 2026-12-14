@@ -964,8 +964,42 @@
 }
 
 /* ==========================================================================
-11. MINI-CARDS DE CULTIVOS POR QUADRANTE (LAPTOP / DESKTOP)
+11. UTILITÁRIOS DE LAYOUT, SELETOR DE QUADRANTE E MINI-CARDS
    ========================================================================== */
+
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chooser-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chooser-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle, #e2ddd2);
+  border-radius: 10px;
+  background-color: var(--bg-page, #f5f2eb);
+}
+
+.chooser-item__title {
+  font-weight: 700;
+  color: var(--text-primary, #1f241f);
+}
+
+.chooser-item__meta {
+  font-size: 0.8rem;
+  color: var(--text-secondary, #5f665f);
+}
 
 .quadrant-card__crops-desktop,
 .quadrant-card__add-btn {
@@ -1072,7 +1106,6 @@
     color: var(--text-secondary, #5f665f);
   }
 
-  /* Compactação extra quando a grade principal tem 5 ou mais colunas */
   .horta-grid[data-cols="5"] .quadrant-card__crops-desktop,
   .horta-grid[data-cols="6"] .quadrant-card__crops-desktop,
   .horta-grid[data-cols="7"] .quadrant-card__crops-desktop,

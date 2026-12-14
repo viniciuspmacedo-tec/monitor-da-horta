@@ -350,6 +350,148 @@
     </div>
   </dialog>
 
+  <!-- Modal seletor de múltiplos cultivos no quadrante -->
+  <dialog id="quadrant-chooser-modal" class="modal">
+    <div class="modal__box">
+      <header class="modal__header">
+        <h2 id="chooser-modal-title">Quadrante</h2>
+        <button id="btn-close-chooser" class="btn-close" type="button" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </header>
+      <div class="modal__body">
+        <div id="chooser-items-list" class="chooser-list"></div>
+        <button id="btn-chooser-add-new" class="btn btn--primary" type="button">
+          <i data-lucide="plus"></i>
+          <span id="chooser-add-label">Adicionar outro cultivo</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Templates reutilizáveis de UI -->
+  <template id="tpl-quadrant-mini-card">
+    <div class="quadrant-mini-card" data-crop-card role="button" tabindex="0">
+      <span class="quadrant-mini-card__crop" data-crop-name></span>
+      <span class="quadrant-mini-card__days" data-crop-days></span>
+    </div>
+  </template>
+
+  <template id="tpl-seedling-single">
+    <article class="seedling-batch">
+      <div class="seedling-batch__header">
+        <div>
+          <strong data-seedling-crop></strong>
+          <span class="badge badge--sementeira">1 muda</span>
+          <div class="quadrant-card__meta" data-seedling-meta></div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn--secondary btn--sm" type="button" data-action="manage">Gerenciar</button>
+          <button class="btn btn--ghost btn--sm" type="button" data-action="duplicate">Duplicar</button>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <!-- Templates da Grade, Resumo e Sementeira -->
+  <template id="tpl-summary-card">
+    <div class="summary-card">
+      <div>
+        <div class="summary-card__title" data-summary-title></div>
+        <div class="summary-card__value" data-summary-value></div>
+        <div class="summary-card__sub" data-summary-sub></div>
+      </div>
+      <div class="summary-card__icon" data-summary-icon-wrap aria-hidden="true">
+        <i data-summary-icon></i>
+      </div>
+    </div>
+  </template>
+
+  <template id="tpl-quadrant-empty">
+    <article class="quadrant-card">
+      <div class="quadrant-card__top">
+        <span class="quadrant-card__coord" data-coord></span>
+      </div>
+      <div class="quadrant-card__empty-center">
+        <i data-lucide="plus" class="quadrant-card__plus-icon" aria-hidden="true"></i>
+        <span>Plantar</span>
+      </div>
+      <div></div>
+    </article>
+  </template>
+
+  <template id="tpl-quadrant-occupied">
+    <article class="quadrant-card">
+      <div class="quadrant-card__top">
+        <span class="quadrant-card__coord" data-coord></span>
+        <div class="quadrant-card__top-actions">
+          <span class="badge" data-top-badge></span>
+          <button
+            type="button"
+            class="quadrant-card__add-btn"
+            data-add-crop
+          >+</button>
+        </div>
+      </div>
+      <div class="quadrant-card__mobile-summary">
+        <div class="quadrant-card__crop" data-mobile-crop></div>
+        <div class="quadrant-card__meta">
+          <span data-mobile-meta-primary></span>
+          <span data-mobile-meta-secondary></span>
+        </div>
+      </div>
+      <div class="quadrant-card__crops-desktop" data-desktop-crops></div>
+    </article>
+  </template>
+
+  <template id="tpl-quadrant-mini-card">
+    <div class="quadrant-mini-card" data-crop-card role="button" tabindex="0">
+      <span class="quadrant-mini-card__crop" data-crop-name></span>
+      <span class="quadrant-mini-card__days" data-crop-days></span>
+    </div>
+  </template>
+
+  <template id="tpl-seedling-empty">
+    <p class="seedling-section__subtitle">Nenhuma muda na sementeira no momento.</p>
+  </template>
+
+  <template id="tpl-seedling-single">
+    <article class="seedling-batch">
+      <div class="seedling-batch__header">
+        <div>
+          <strong data-seedling-crop></strong>
+          <span class="badge badge--sementeira">1 muda</span>
+          <div class="quadrant-card__meta" data-seedling-meta></div>
+        </div>
+        <div class="action-row">
+          <button class="btn btn--secondary btn--sm" type="button" data-action="manage">Gerenciar</button>
+          <button class="btn btn--ghost btn--sm" type="button" data-action="duplicate">Duplicar</button>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <template id="tpl-seedling-batch">
+    <article class="seedling-batch">
+      <div class="seedling-batch__header">
+        <div>
+          <strong data-seedling-crop></strong>
+          <span class="badge badge--sementeira" data-seedling-count></span>
+          <div class="quadrant-card__meta" data-seedling-meta></div>
+        </div>
+        <button class="btn btn--primary btn--sm" type="button" data-action="first">Transplantar / Editar 1ª</button>
+      </div>
+      <details class="seedling-batch__details">
+        <summary data-seedling-summary></summary>
+        <div class="seedling-batch__list" data-seedling-items></div>
+      </details>
+    </article>
+  </template>
+
+  <template id="tpl-seedling-unit-btn">
+    <button type="button" class="btn btn--ghost btn--sm"></button>
+  </template>
+
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script type="module" src="js/main.js"></script>
 </body>

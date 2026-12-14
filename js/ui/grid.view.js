@@ -25,6 +25,21 @@ export class GridView {
     this.onSelectRecord = onSelectRecord;
     this.onDuplicateRecord = onDuplicateRecord;
     this.onSelectQuadrantList = onSelectQuadrantList;
+
+    this.templates = {
+      summaryCard: document.getElementById("tpl-summary-card"),
+      quadrantEmpty: document.getElementById("tpl-quadrant-empty"),
+      quadrantOccupied: document.getElementById("tpl-quadrant-occupied"),
+      miniCard: document.getElementById("tpl-quadrant-mini-card"),
+      seedlingEmpty: document.getElementById("tpl-seedling-empty"),
+      seedlingSingle: document.getElementById("tpl-seedling-single"),
+      seedlingBatch: document.getElementById("tpl-seedling-batch"),
+      seedlingUnitBtn: document.getElementById("tpl-seedling-unit-btn")
+    };
+  }
+
+  _cloneTemplate(templateEl) {
+    return templateEl?.content?.firstElementChild?.cloneNode(true) || null;
   }
 
   render(bed, activeRecords, allRecords = null) {
@@ -38,6 +53,7 @@ export class GridView {
     const totalQuadrants = rows * cols;
 
     this.gridEl.style.setProperty("--grid-cols", String(cols));
+    this.gridEl.dataset.cols = String(cols);
     this.gridEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
 
     if (this.dimensionLabelEl) {
@@ -46,154 +62,161 @@ export class GridView {
 
     const coords = generateCoordinates(rows, cols);
     const activeList = Array.isArray(activeRecords) ? activeRecords : [];
+    const byCoord = this._groupBedRecordsByCoord(activeList, bed.id);
 
-    // Agrupa todos os registros ativos do canteiro por coordenada
+    const fragment = document.createDocumentFragment();
+    for (const coord of coords) {
+      const items = byCoord.get(coord) || [];
+      const card =
+        items.length === 0
+          ? this._buildEmptyQuadrantCard(coord)
+          : this._buildOccupiedQuadrantCard(coord, items);
+      if (card) fragment.appendChild(card);
+    }
+
+    this.gridEl.replaceChildren(fragment);
+    this.renderSeedlingGroups(activeList);
+  }
+
+  _groupBedRecordsByCoord(records, bedId) {
     const byCoord = new Map();
-
-    for (const rec of activeList) {
+    for (const rec of records) {
       if (
         rec.archived ||
-        rec.bedId !== bed.id ||
+        rec.bedId !== bedId ||
         !rec.quadrant ||
         rec.quadrant === "SEM" ||
         rec.status === "sementeira"
       ) {
         continue;
       }
-
       if (!byCoord.has(rec.quadrant)) {
         byCoord.set(rec.quadrant, []);
       }
       byCoord.get(rec.quadrant).push(rec);
     }
+    return byCoord;
+  }
 
-    this.gridEl.innerHTML = "";
+  _buildEmptyQuadrantCard(coord) {
+    const card = this._cloneTemplate(this.templates.quadrantEmpty);
+    if (!card) return null;
 
-    for (const coord of coords) {
-      const items = byCoord.get(coord) || [];
-      const card = document.createElement("article");
+    const coordEl = card.querySelector("[data-coord]");
+    if (coordEl) coordEl.textContent = coord;
 
-      if (items.length === 0) {
-        card.className = "quadrant-card";
-        card.addEventListener("click", () => this.onSelectQuadrant?.(coord, null));
-        card.innerHTML = `
-          <div class="quadrant-card__top">
-            <span class="quadrant-card__coord">${coord}</span>
-          </div>
-          <div class="quadrant-card__empty-center">
-            <i data-lucide="plus" class="quadrant-card__plus-icon" aria-hidden="true"></i>
-            <span>Plantar</span>
-          </div>
-          <div></div>
-        `;
+    card.addEventListener("click", () => this.onSelectQuadrant?.(coord, null));
+    return card;
+  }
+
+  _buildOccupiedQuadrantCard(coord, items) {
+    const card = this._cloneTemplate(this.templates.quadrantOccupied);
+    if (!card) return null;
+
+    const primary = items[0];
+    const isMulti = items.length > 1;
+
+    card.classList.add(`quadrant-card--${primary.status}`);
+    if (isMulti) card.classList.add("quadrant-card--multi");
+
+    const coordEl = card.querySelector("[data-coord]");
+    if (coordEl) coordEl.textContent = coord;
+
+    const topBadgeEl = card.querySelector("[data-top-badge]");
+    if (topBadgeEl) {
+      if (isMulti) {
+        topBadgeEl.classList.add("badge--canteiro");
+        topBadgeEl.textContent = `${items.length} cultivos`;
       } else {
-        const primary = items[0];
-        const isMulti = items.length > 1;
-        card.className = `quadrant-card quadrant-card--${primary.status} ${isMulti ? "quadrant-card--multi" : ""}`;
-
-        // No celular (ou ao clicar fora de um mini-card), mantém o comportamento atual
-        card.addEventListener("click", (e) => {
-          if (e.target.closest("[data-crop-card]") || e.target.closest("[data-add-crop]")) {
-            return;
-          }
-          if (isMulti && typeof this.onSelectQuadrantList === "function") {
-            this.onSelectQuadrantList(coord, items);
-          } else {
-            this.onSelectQuadrant?.(coord, primary);
-          }
-        });
-
-        const miniCardsHTML = items
-          .map((rec, idx) => {
-            const refDate = rec.transplantDate || rec.plantDate;
-            const days = calculateDaysElapsed(refDate);
-            return `
-          <div
-            class="quadrant-mini-card quadrant-mini-card--${rec.status}"
-            data-crop-card
-            data-record-index="${idx}"
-            role="button"
-            tabindex="0"
-            title="${this.escapeHTML(rec.crop)} (${days}d)"
-          >
-            <span class="quadrant-mini-card__crop">${this.escapeHTML(rec.crop)}</span>
-            <span class="quadrant-mini-card__days">${days}d</span>
-          </div>
-        `;
-          })
-          .join("");
-
-        // Resumo compacto para telas pequenas (mantém o visual mobile atual)
-        const refDate = primary.transplantDate || primary.plantDate;
-        const days = calculateDaysElapsed(refDate);
-        const mobileSummaryHTML = isMulti
-          ? `
-            <div class="quadrant-card__mobile-summary">
-              <div class="quadrant-card__crop">${items.map((i) => this.escapeHTML(i.crop)).join(" • ")}</div>
-              <div class="quadrant-card__meta">
-                <span>${items.length} cultivos no quadrante</span>
-              </div>
-            </div>
-          `
-          : `
-            <div class="quadrant-card__mobile-summary">
-              <div class="quadrant-card__crop">${this.escapeHTML(primary.crop)}</div>
-              <div class="quadrant-card__meta">
-                <span>Plantio: ${formatDateBR(primary.plantDate)} (${days}d)</span>
-                <span>${primary.method === "sementeira" ? "Sementeira" : "Direto no canteiro"}</span>
-              </div>
-            </div>
-          `;
-
-        card.innerHTML = `
-          <div class="quadrant-card__top">
-            <span class="quadrant-card__coord">${coord}</span>
-            <div class="quadrant-card__top-actions">
-              ${isMulti
-            ? `<span class="badge badge--canteiro">${items.length} cultivos</span>`
-            : `<span class="badge badge--${primary.status} quadrant-card__mobile-badge">${STATUS_LABELS[primary.status] || primary.status}</span>`
-          }
-              <button
-                type="button"
-                class="quadrant-card__add-btn"
-                data-add-crop
-                title="Adicionar outro cultivo em ${coord}"
-                aria-label="Adicionar outro cultivo em ${coord}"
-              >+</button>
-            </div>
-          </div>
-          ${mobileSummaryHTML}
-          <div class="quadrant-card__crops-desktop">
-            ${miniCardsHTML}
-          </div>
-        `;
-
-        card.querySelectorAll("[data-crop-card]").forEach((el) => {
-          const openItem = (ev) => {
-            ev.stopPropagation();
-            const idx = Number(el.getAttribute("data-record-index"));
-            const chosen = items[idx] || primary;
-            this.onSelectQuadrant?.(coord, chosen);
-          };
-          el.addEventListener("click", openItem);
-          el.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
-              ev.preventDefault();
-              openItem(ev);
-            }
-          });
-        });
-
-        card.querySelector("[data-add-crop]")?.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          this.onSelectQuadrant?.(coord, null);
-        });
+        topBadgeEl.classList.add(`badge--${primary.status}`, "quadrant-card__mobile-badge");
+        topBadgeEl.textContent = STATUS_LABELS[primary.status] || primary.status;
       }
-
-      this.gridEl.appendChild(card);
     }
 
-    this.renderSeedlingGroups(activeList);
+    const addBtn = card.querySelector("[data-add-crop]");
+    if (addBtn) {
+      const label = `Adicionar outro cultivo em ${coord}`;
+      addBtn.title = label;
+      addBtn.setAttribute("aria-label", label);
+      addBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        this.onSelectQuadrant?.(coord, null);
+      });
+    }
+
+    const mobileCropEl = card.querySelector("[data-mobile-crop]");
+    const mobileMetaPrimaryEl = card.querySelector("[data-mobile-meta-primary]");
+    const mobileMetaSecondaryEl = card.querySelector("[data-mobile-meta-secondary]");
+
+    if (isMulti) {
+      if (mobileCropEl) mobileCropEl.textContent = items.map((i) => i.crop).join(" • ");
+      if (mobileMetaPrimaryEl) mobileMetaPrimaryEl.textContent = `${items.length} cultivos no quadrante`;
+      if (mobileMetaSecondaryEl) mobileMetaSecondaryEl.hidden = true;
+    } else {
+      const refDate = primary.transplantDate || primary.plantDate;
+      const days = calculateDaysElapsed(refDate);
+      if (mobileCropEl) mobileCropEl.textContent = primary.crop;
+      if (mobileMetaPrimaryEl) {
+        mobileMetaPrimaryEl.textContent = `Plantio: ${formatDateBR(primary.plantDate)} (${days}d)`;
+      }
+      if (mobileMetaSecondaryEl) {
+        mobileMetaSecondaryEl.textContent =
+          primary.method === "sementeira" ? "Sementeira" : "Direto no canteiro";
+      }
+    }
+
+    const desktopContainer = card.querySelector("[data-desktop-crops]");
+    if (desktopContainer) {
+      items.forEach((rec, idx) => {
+        const miniEl = this._createMiniCard(coord, rec, idx, primary);
+        if (miniEl) desktopContainer.appendChild(miniEl);
+      });
+    }
+
+    card.addEventListener("click", (e) => {
+      if (e.target.closest("[data-crop-card]") || e.target.closest("[data-add-crop]")) {
+        return;
+      }
+      if (isMulti && typeof this.onSelectQuadrantList === "function") {
+        this.onSelectQuadrantList(coord, items);
+      } else {
+        this.onSelectQuadrant?.(coord, primary);
+      }
+    });
+
+    return card;
+  }
+
+  _createMiniCard(coord, rec, idx, fallbackRec) {
+    const miniEl = this._cloneTemplate(this.templates.miniCard);
+    if (!miniEl) return null;
+
+    const recRefDate = rec.transplantDate || rec.plantDate;
+    const recDays = calculateDaysElapsed(recRefDate);
+
+    miniEl.classList.add(`quadrant-mini-card--${rec.status}`);
+    miniEl.dataset.recordIndex = String(idx);
+    miniEl.title = `${rec.crop} (${recDays}d)`;
+
+    const nameEl = miniEl.querySelector("[data-crop-name]");
+    const daysEl = miniEl.querySelector("[data-crop-days]");
+    if (nameEl) nameEl.textContent = rec.crop;
+    if (daysEl) daysEl.textContent = `${recDays}d`;
+
+    const openItem = (ev) => {
+      ev.stopPropagation();
+      this.onSelectQuadrant?.(coord, rec || fallbackRec);
+    };
+
+    miniEl.addEventListener("click", openItem);
+    miniEl.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        openItem(ev);
+      }
+    });
+
+    return miniEl;
   }
 
   renderSeedlingGroups(activeRecords) {
@@ -205,10 +228,9 @@ export class GridView {
         (r.status === "sementeira" || ((!r.quadrant || r.quadrant === "SEM") && r.status !== "canteiro"))
     );
 
-    this.seedlingListEl.innerHTML = "";
-
     if (!seedlings.length) {
-      this.seedlingListEl.innerHTML = `<p class="seedling-section__subtitle">Nenhuma muda na sementeira no momento.</p>`;
+      const emptyEl = this._cloneTemplate(this.templates.seedlingEmpty);
+      this.seedlingListEl.replaceChildren(emptyEl || "");
       return;
     }
 
@@ -237,64 +259,64 @@ export class GridView {
       });
     };
 
+    const fragment = document.createDocumentFragment();
+
     for (const group of groups) {
       const { sample, items } = group;
-      const box = document.createElement("article");
-      box.className = "seedling-batch";
-
-      if (items.length === 1) {
-        const days = calculateDaysElapsed(sample.plantDate);
-        box.innerHTML = `
-          <div class="seedling-batch__header">
-            <div>
-              <strong>${this.escapeHTML(sample.crop)}</strong>
-              <span class="badge badge--sementeira">1 muda</span>
-              <div class="quadrant-card__meta">Plantio: ${formatDateBR(sample.plantDate)} (${days}d)</div>
-            </div>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button class="btn btn--secondary btn--sm" type="button" data-action="manage">Gerenciar</button>
-              <button class="btn btn--ghost btn--sm" type="button" data-action="duplicate">Duplicar</button>
-            </div>
-          </div>
-        `;
-
-        box.querySelector('[data-action="manage"]')?.addEventListener("click", () => openSingle(sample));
-        box.querySelector('[data-action="duplicate"]')?.addEventListener("click", () => triggerDuplicate(sample));
-
-        this.seedlingListEl.appendChild(box);
-        continue;
-      }
-
       const days = calculateDaysElapsed(sample.plantDate);
-      box.innerHTML = `
-        <div class="seedling-batch__header">
-          <div>
-            <strong>${this.escapeHTML(sample.crop)}</strong>
-            <span class="badge badge--sementeira">${items.length} mudas</span>
-            <div class="quadrant-card__meta">Plantio: ${formatDateBR(sample.plantDate)} (${days}d)</div>
-          </div>
-          <button class="btn btn--primary btn--sm" type="button" data-action="first">Transplantar / Editar 1ª</button>
-        </div>
-        <details class="seedling-batch__details">
-          <summary>Ver todas as ${items.length} unidades</summary>
-          <div class="seedling-batch__list"></div>
-        </details>
-      `;
+      const cardEl =
+        items.length === 1
+          ? this._buildSingleSeedlingCard(sample, days, openSingle, triggerDuplicate)
+          : this._buildBatchSeedlingCard(sample, items, days, openSingle);
 
-      box.querySelector('[data-action="first"]')?.addEventListener("click", () => openSingle(items[0]));
+      if (cardEl) fragment.appendChild(cardEl);
+    }
 
-      const listContainer = box.querySelector(".seedling-batch__list");
+    this.seedlingListEl.replaceChildren(fragment);
+  }
+
+  _buildSingleSeedlingCard(sample, days, openSingle, triggerDuplicate) {
+    const box = this._cloneTemplate(this.templates.seedlingSingle);
+    if (!box) return null;
+
+    const cropEl = box.querySelector("[data-seedling-crop]");
+    const metaEl = box.querySelector("[data-seedling-meta]");
+    if (cropEl) cropEl.textContent = sample.crop;
+    if (metaEl) metaEl.textContent = `Plantio: ${formatDateBR(sample.plantDate)} (${days}d)`;
+
+    box.querySelector('[data-action="manage"]')?.addEventListener("click", () => openSingle(sample));
+    box.querySelector('[data-action="duplicate"]')?.addEventListener("click", () => triggerDuplicate(sample));
+    return box;
+  }
+
+  _buildBatchSeedlingCard(sample, items, days, openSingle) {
+    const box = this._cloneTemplate(this.templates.seedlingBatch);
+    if (!box) return null;
+
+    const cropEl = box.querySelector("[data-seedling-crop]");
+    const countEl = box.querySelector("[data-seedling-count]");
+    const metaEl = box.querySelector("[data-seedling-meta]");
+    const summaryEl = box.querySelector("[data-seedling-summary]");
+    const listContainer = box.querySelector("[data-seedling-items]");
+
+    if (cropEl) cropEl.textContent = sample.crop;
+    if (countEl) countEl.textContent = `${items.length} mudas`;
+    if (metaEl) metaEl.textContent = `Plantio: ${formatDateBR(sample.plantDate)} (${days}d)`;
+    if (summaryEl) summaryEl.textContent = `Ver todas as ${items.length} unidades`;
+
+    box.querySelector('[data-action="first"]')?.addEventListener("click", () => openSingle(items[0]));
+
+    if (listContainer) {
       items.forEach((rec, index) => {
-        const rowBtn = document.createElement("button");
-        rowBtn.type = "button";
-        rowBtn.className = "btn btn--ghost btn--sm";
+        const rowBtn = this._cloneTemplate(this.templates.seedlingUnitBtn);
+        if (!rowBtn) return;
         rowBtn.textContent = `Muda #${index + 1}${rec.notes ? ` — ${rec.notes.slice(0, 30)}` : ""}`;
         rowBtn.addEventListener("click", () => openSingle(rec));
-        listContainer?.appendChild(rowBtn);
+        listContainer.appendChild(rowBtn);
       });
-
-      this.seedlingListEl.appendChild(box);
     }
+
+    return box;
   }
 
   renderSummary(bed, records) {
@@ -323,56 +345,60 @@ export class GridView {
       return st === "falhou" || st === "falha" || st === "perdido";
     }).length;
 
-    this.summaryEl.innerHTML = `
-      <div class="summary-card">
-        <div>
-          <div class="summary-card__title">No Canteiro</div>
-          <div class="summary-card__value summary-card__value--green">${inBedRecords.length}</div>
-          <div class="summary-card__sub">${occupiedQuadrantsCount} de ${totalQuadrants} quadrantes</div>
-        </div>
-        <div class="summary-card__icon summary-card__icon--green" aria-hidden="true">
-          <i data-lucide="layout-grid"></i>
-        </div>
-      </div>
+    const metrics = [
+      {
+        title: "No Canteiro",
+        value: String(inBedRecords.length),
+        sub: `${occupiedQuadrantsCount} de ${totalQuadrants} quadrantes`,
+        tone: "green",
+        icon: "layout-grid"
+      },
+      {
+        title: "Em Sementeira",
+        value: String(inSeedling),
+        sub: "Aguardando transplante",
+        tone: "amber",
+        icon: "sprout"
+      },
+      {
+        title: "Colheitas",
+        value: String(harvested),
+        sub: "Ciclos concluídos",
+        tone: "green",
+        icon: "shopping-basket"
+      },
+      {
+        title: "Falhas / Perdas",
+        value: String(failed),
+        sub: "Aprendizados registrados",
+        tone: "red",
+        icon: "alert-triangle"
+      }
+    ];
 
-      <div class="summary-card">
-        <div>
-          <div class="summary-card__title">Em Sementeira</div>
-          <div class="summary-card__value summary-card__value--amber">${inSeedling}</div>
-          <div class="summary-card__sub">Aguardando transplante</div>
-        </div>
-        <div class="summary-card__icon summary-card__icon--amber" aria-hidden="true">
-          <i data-lucide="sprout"></i>
-        </div>
-      </div>
+    const fragment = document.createDocumentFragment();
+    for (const metric of metrics) {
+      const card = this._cloneTemplate(this.templates.summaryCard);
+      if (!card) continue;
 
-      <div class="summary-card">
-        <div>
-          <div class="summary-card__title">Colheitas</div>
-          <div class="summary-card__value summary-card__value--green">${harvested}</div>
-          <div class="summary-card__sub">Ciclos concluídos</div>
-        </div>
-        <div class="summary-card__icon summary-card__icon--green" aria-hidden="true">
-          <i data-lucide="shopping-basket"></i>
-        </div>
-      </div>
+      const titleEl = card.querySelector("[data-summary-title]");
+      const valueEl = card.querySelector("[data-summary-value]");
+      const subEl = card.querySelector("[data-summary-sub]");
+      const iconWrapEl = card.querySelector("[data-summary-icon-wrap]");
+      const iconEl = card.querySelector("[data-summary-icon]");
 
-      <div class="summary-card">
-        <div>
-          <div class="summary-card__title">Falhas / Perdas</div>
-          <div class="summary-card__value summary-card__value--red">${failed}</div>
-          <div class="summary-card__sub">Aprendizados registrados</div>
-        </div>
-        <div class="summary-card__icon summary-card__icon--red" aria-hidden="true">
-          <i data-lucide="alert-triangle"></i>
-        </div>
-      </div>
-    `;
-  }
+      if (titleEl) titleEl.textContent = metric.title;
+      if (valueEl) {
+        valueEl.textContent = metric.value;
+        valueEl.classList.add(`summary-card__value--${metric.tone}`);
+      }
+      if (subEl) subEl.textContent = metric.sub;
+      if (iconWrapEl) iconWrapEl.classList.add(`summary-card__icon--${metric.tone}`);
+      if (iconEl) iconEl.setAttribute("data-lucide", metric.icon);
 
-  escapeHTML(str) {
-    const div = document.createElement("div");
-    div.textContent = str || "";
-    return div.innerHTML;
+      fragment.appendChild(card);
+    }
+
+    this.summaryEl.replaceChildren(fragment);
   }
 }

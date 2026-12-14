@@ -65,7 +65,12 @@ const btnSubmitAuth = document.getElementById("btn-submit-auth");
 
 const seedlingListEl = document.querySelector("#seedling-list");
 
-let quadrantChooserDialog = null;
+const chooserDialog = document.getElementById("quadrant-chooser-modal");
+const chooserTitleEl = document.getElementById("chooser-modal-title");
+const chooserItemsListEl = document.getElementById("chooser-items-list");
+const btnCloseChooser = document.getElementById("btn-close-chooser");
+const btnChooserAddNew = document.getElementById("btn-chooser-add-new");
+const chooserAddLabelEl = document.getElementById("chooser-add-label");
 
 function isSeedlingEntry(record) {
   return Boolean(
@@ -229,84 +234,83 @@ function setActiveTab(tabName) {
   renderIcons();
 }
 
-function openQuadrantChooser(coord, items) {
-  if (!quadrantChooserDialog) {
-    quadrantChooserDialog = document.createElement("dialog");
-    quadrantChooserDialog.id = "quadrant-chooser-modal";
-    quadrantChooserDialog.className = "modal";
-    document.body.appendChild(quadrantChooserDialog);
+function closeChooserModal() {
+  if (!chooserDialog) return;
+  if (typeof chooserDialog.close === "function") {
+    chooserDialog.close();
+  } else {
+    chooserDialog.removeAttribute("open");
   }
+}
+
+function openQuadrantChooser(coord, items) {
+  if (!chooserDialog || !chooserItemsListEl) return;
 
   const listItems = Array.isArray(items) ? items : [];
+  if (chooserTitleEl) {
+    chooserTitleEl.textContent = `Quadrante ${coord} — ${listItems.length} cultivos`;
+  }
+  if (chooserAddLabelEl) {
+    chooserAddLabelEl.textContent = `Adicionar outro cultivo em ${coord}`;
+  }
 
-  quadrantChooserDialog.innerHTML = `
-    <div class="modal__box">
-      <div class="modal__header">
-        <h3 class="modal__title">Quadrante ${coord} — ${listItems.length} cultivos</h3>
-        <button type="button" class="btn btn--ghost btn--sm" data-close aria-label="Fechar">✕</button>
-      </div>
-      <div class="modal__body" style="display: flex; flex-direction: column; gap: 10px;">
-        <div data-items style="display: flex; flex-direction: column; gap: 8px;"></div>
-        <button type="button" class="btn btn--primary" data-add-new>
-          + Adicionar outro cultivo em ${coord}
-        </button>
-      </div>
-    </div>
-  `;
+  chooserItemsListEl.innerHTML = "";
 
-  const container = quadrantChooserDialog.querySelector("[data-items]");
   listItems.forEach((rec) => {
     const row = document.createElement("div");
-    row.style.cssText =
-      "display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border, #e5e7eb); border-radius: 8px;";
+    row.className = "chooser-item";
 
     const info = document.createElement("div");
-    info.innerHTML = `
-      <strong>${rec.crop || "Sem nome"}</strong>
-      <div style="font-size: 0.8rem; opacity: 0.75;">
-        ${rec.status || "canteiro"} • Plantio: ${rec.plantDate || "-"}
-      </div>
-    `;
+    const title = document.createElement("div");
+    title.className = "chooser-item__title";
+    title.textContent = rec.crop || "Sem nome";
+
+    const meta = document.createElement("div");
+    meta.className = "chooser-item__meta";
+    meta.textContent = `${rec.status || "canteiro"} • Plantio: ${rec.plantDate || "-"}`;
+
+    info.appendChild(title);
+    info.appendChild(meta);
 
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn btn--secondary btn--sm";
     editBtn.textContent = "Editar";
     editBtn.addEventListener("click", () => {
-      quadrantChooserDialog.close();
+      closeChooserModal();
       modalView?.open(coord, rec);
     });
 
     row.appendChild(info);
     row.appendChild(editBtn);
-    container.appendChild(row);
+    chooserItemsListEl.appendChild(row);
   });
 
-  quadrantChooserDialog.querySelector("[data-add-new]")?.addEventListener("click", () => {
-    quadrantChooserDialog.close();
-    modalView?.open(coord, null, {
-      quadrant: coord,
-      status: "canteiro",
-      method: "direto"
-    });
-  });
-
-  quadrantChooserDialog.querySelector("[data-close]")?.addEventListener("click", () => {
-    quadrantChooserDialog.close();
-  });
-
-  quadrantChooserDialog.addEventListener("click", (e) => {
-    if (e.target === quadrantChooserDialog) {
-      quadrantChooserDialog.close();
-    }
-  });
-
-  if (typeof quadrantChooserDialog.showModal === "function") {
-    quadrantChooserDialog.showModal();
-  } else {
-    quadrantChooserDialog.setAttribute("open", "");
+  if (btnChooserAddNew) {
+    btnChooserAddNew.onclick = () => {
+      closeChooserModal();
+      modalView?.open(coord, null, {
+        quadrant: coord,
+        status: "canteiro",
+        method: "direto"
+      });
+    };
   }
+
+  if (typeof chooserDialog.showModal === "function") {
+    chooserDialog.showModal();
+  } else {
+    chooserDialog.setAttribute("open", "");
+  }
+  renderIcons();
 }
+
+btnCloseChooser?.addEventListener("click", closeChooserModal);
+chooserDialog?.addEventListener("click", (e) => {
+  if (e.target === chooserDialog) {
+    closeChooserModal();
+  }
+});
 
 let modalView = null;
 try {
@@ -546,7 +550,8 @@ function bindBackupEvents() {
     function setFeedback(message, isError = false) {
       if (!backupFeedback) return;
       backupFeedback.textContent = message;
-      backupFeedback.style.color = isError ? "#b91c1c" : "#15803d";
+      backupFeedback.classList.toggle("text-danger", isError);
+      backupFeedback.classList.toggle("text-success", !isError);
       backupFeedback.hidden = false;
     }
 

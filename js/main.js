@@ -248,7 +248,9 @@ function openQuadrantChooser(coord, items) {
 
   const listItems = Array.isArray(items) ? items : [];
   if (chooserTitleEl) {
-    chooserTitleEl.textContent = `Quadrante ${coord} — ${listItems.length} cultivos`;
+    chooserTitleEl.textContent = `Quadrante ${coord} — ${listItems.length} ${
+      listItems.length === 1 ? "registro" : "registros"
+    }`;
   }
   if (chooserAddLabelEl) {
     chooserAddLabelEl.textContent = `Adicionar outro cultivo em ${coord}`;

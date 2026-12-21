@@ -114,19 +114,21 @@ export class GridView {
     if (!card) return null;
 
     const primary = items[0];
-    const isMulti = items.length > 1;
+    const groups = groupSimilarRecords(items);
+    const isMultiGroup = groups.length > 1;
+    const isMultiRecord = items.length > 1;
 
     card.classList.add(`quadrant-card--${primary.status}`);
-    if (isMulti) card.classList.add("quadrant-card--multi");
+    if (isMultiGroup) card.classList.add("quadrant-card--multi");
 
     const coordEl = card.querySelector("[data-coord]");
     if (coordEl) coordEl.textContent = coord;
 
     const topBadgeEl = card.querySelector("[data-top-badge]");
     if (topBadgeEl) {
-      if (isMulti) {
+      if (isMultiRecord) {
         topBadgeEl.classList.add("badge--canteiro");
-        topBadgeEl.textContent = `${items.length} cultivos`;
+        topBadgeEl.textContent = `${items.length} ${items.length === 1 ? "muda" : "mudas"}`;
       } else {
         topBadgeEl.classList.add(`badge--${primary.status}`, "quadrant-card__mobile-badge");
         topBadgeEl.textContent = STATUS_LABELS[primary.status] || primary.status;
@@ -148,14 +150,23 @@ export class GridView {
     const mobileMetaPrimaryEl = card.querySelector("[data-mobile-meta-primary]");
     const mobileMetaSecondaryEl = card.querySelector("[data-mobile-meta-secondary]");
 
-    if (isMulti) {
-      if (mobileCropEl) mobileCropEl.textContent = items.map((i) => i.crop).join(" • ");
-      if (mobileMetaPrimaryEl) mobileMetaPrimaryEl.textContent = `${items.length} cultivos no quadrante`;
+    if (isMultiGroup) {
+      if (mobileCropEl) {
+        mobileCropEl.textContent = groups
+          .map((g) => (g.items.length > 1 ? `${g.sample.crop} (${g.items.length})` : g.sample.crop))
+          .join(" • ");
+      }
+      if (mobileMetaPrimaryEl) {
+        mobileMetaPrimaryEl.textContent = `${items.length} mudas em ${groups.length} grupos`;
+      }
       if (mobileMetaSecondaryEl) mobileMetaSecondaryEl.hidden = true;
     } else {
       const refDate = primary.transplantDate || primary.plantDate;
       const days = calculateDaysElapsed(refDate);
-      if (mobileCropEl) mobileCropEl.textContent = primary.crop;
+      if (mobileCropEl) {
+        mobileCropEl.textContent =
+          items.length > 1 ? `${primary.crop} (${items.length})` : primary.crop;
+      }
       if (mobileMetaPrimaryEl) {
         mobileMetaPrimaryEl.textContent = `Plantio: ${formatDateBR(primary.plantDate)} (${days}d)`;
       }
@@ -167,8 +178,8 @@ export class GridView {
 
     const desktopContainer = card.querySelector("[data-desktop-crops]");
     if (desktopContainer) {
-      items.forEach((rec, idx) => {
-        const miniEl = this._createMiniCard(coord, rec, idx, primary);
+      groups.forEach((group, idx) => {
+        const miniEl = this._createMiniCard(coord, group, idx, primary);
         if (miniEl) desktopContainer.appendChild(miniEl);
       });
     }
@@ -177,7 +188,7 @@ export class GridView {
       if (e.target.closest("[data-crop-card]") || e.target.closest("[data-add-crop]")) {
         return;
       }
-      if (isMulti && typeof this.onSelectQuadrantList === "function") {
+      if (isMultiRecord && typeof this.onSelectQuadrantList === "function") {
         this.onSelectQuadrantList(coord, items);
       } else {
         this.onSelectQuadrant?.(coord, primary);
@@ -187,25 +198,34 @@ export class GridView {
     return card;
   }
 
-  _createMiniCard(coord, rec, idx, fallbackRec) {
+  _createMiniCard(coord, group, idx, fallbackRec) {
     const miniEl = this._cloneTemplate(this.templates.miniCard);
     if (!miniEl) return null;
 
+    const groupItems = Array.isArray(group?.items) && group.items.length ? group.items : [fallbackRec];
+    const rec = group?.sample || groupItems[0] || fallbackRec;
+    const count = groupItems.length;
+
     const recRefDate = rec.transplantDate || rec.plantDate;
     const recDays = calculateDaysElapsed(recRefDate);
+    const qtyLabel = `${count} ${count === 1 ? "muda" : "mudas"}`;
 
     miniEl.classList.add(`quadrant-mini-card--${rec.status}`);
     miniEl.dataset.recordIndex = String(idx);
-    miniEl.title = `${rec.crop} (${recDays}d)`;
+    miniEl.title = `${rec.crop} — ${qtyLabel} (${recDays}d)`;
 
     const nameEl = miniEl.querySelector("[data-crop-name]");
     const daysEl = miniEl.querySelector("[data-crop-days]");
     if (nameEl) nameEl.textContent = rec.crop;
-    if (daysEl) daysEl.textContent = `${recDays}d`;
+    if (daysEl) daysEl.textContent = `${qtyLabel} • ${recDays}d`;
 
     const openItem = (ev) => {
       ev.stopPropagation();
-      this.onSelectQuadrant?.(coord, rec || fallbackRec);
+      if (count > 1 && typeof this.onSelectQuadrantList === "function") {
+        this.onSelectQuadrantList(coord, groupItems);
+      } else {
+        this.onSelectQuadrant?.(coord, rec || fallbackRec);
+      }
     };
 
     miniEl.addEventListener("click", openItem);

@@ -41,8 +41,39 @@ export class ModalView {
     this.titleEl = formEl.querySelector("#modal-title");
     this.targetQuadrantOnOpen = null;
     this.isNewSeedlingFlow = false;
+    this.currentBatchIds = [];
 
+    this._ensureBatchToggle();
     this.bindEvents();
+  }
+
+  _ensureBatchToggle() {
+    if (this.batchToggleWrap) return;
+
+    const modalBody = this.formEl.querySelector(".modal__body");
+    if (!modalBody) return;
+
+    const wrap = document.createElement("label");
+    wrap.className = "chooser-item";
+    wrap.style.cursor = "pointer";
+    wrap.hidden = true;
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.id = "field-apply-to-batch";
+
+    const text = document.createElement("span");
+    text.id = "label-apply-to-batch";
+    text.style.fontSize = "0.85rem";
+    text.style.fontWeight = "600";
+
+    wrap.appendChild(checkbox);
+    wrap.appendChild(text);
+    modalBody.prepend(wrap);
+
+    this.batchToggleWrap = wrap;
+    this.batchCheckbox = checkbox;
+    this.batchLabel = text;
   }
 
   bindEvents() {
@@ -66,19 +97,11 @@ export class ModalView {
         this.fields.transplantDate.value = today;
       }
 
-      if (
-        status === "colhido" &&
-        this.fields.harvestDate &&
-        !this.fields.harvestDate.value
-      ) {
+      if (status === "colhido" && this.fields.harvestDate && !this.fields.harvestDate.value) {
         this.fields.harvestDate.value = today;
       }
 
-      if (
-        status === "falhou" &&
-        this.fields.failureDate &&
-        !this.fields.failureDate.value
-      ) {
+      if (status === "falhou" && this.fields.failureDate && !this.fields.failureDate.value) {
         this.fields.failureDate.value = today;
       }
 
@@ -89,6 +112,8 @@ export class ModalView {
       const currentData = this.collectFormData();
       delete currentData.id;
       delete currentData.quantity;
+      delete currentData.applyToBatch;
+      delete currentData.batchIds;
 
       if (typeof this.onDuplicate === "function") {
         this.onDuplicate(currentData);
@@ -96,17 +121,15 @@ export class ModalView {
       }
 
       this.fields.recordId.value = "";
-      if (this.groups.quantity) {
-        this.groups.quantity.hidden = false;
-      }
+      this.currentBatchIds = [];
+      if (this.batchToggleWrap) this.batchToggleWrap.hidden = true;
+      if (this.groups.quantity) this.groups.quantity.hidden = false;
       if (this.fields.quantity) {
         this.fields.quantity.disabled = false;
         this.fields.quantity.value = "1";
         this.fields.quantity.focus();
       }
-      if (this.btnDuplicate) {
-        this.btnDuplicate.hidden = true;
-      }
+      if (this.btnDuplicate) this.btnDuplicate.hidden = true;
       const quad = this.fields.quadrant?.value || "SEM";
       this.titleEl.textContent =
         quad === "SEM" ? "Duplicar Sementeira" : `Quadrante ${quad} — Duplicar Registro`;
@@ -145,9 +168,7 @@ export class ModalView {
       occupantsByCoord.set(r.quadrant, list);
     }
 
-    const options = [
-      `<option value="SEM">Sementeira (aguardando quadrante)</option>`
-    ];
+    const options = [`<option value="SEM">Sementeira (aguardando quadrante)</option>`];
 
     for (const coord of coords) {
       const occupants = occupantsByCoord.get(coord) || [];
@@ -171,6 +192,22 @@ export class ModalView {
     const isEditing = Boolean(record?.id);
     const seed = preset || {};
     this.fields.recordId.value = isEditing ? record.id : "";
+
+    const ctx = typeof this.getBedContext === "function" ? this.getBedContext() : {};
+    const batchRecords = Array.isArray(ctx?.batchRecords) ? ctx.batchRecords : [];
+    this.currentBatchIds =
+      isEditing && batchRecords.length > 1 ? batchRecords.map((r) => r.id) : [];
+
+    if (this.batchToggleWrap && this.batchCheckbox && this.batchLabel) {
+      if (this.currentBatchIds.length > 1) {
+        this.batchToggleWrap.hidden = false;
+        this.batchCheckbox.checked = true;
+        this.batchLabel.textContent = `Editar em lote: aplicar alterações às ${this.currentBatchIds.length} mudas deste plantio (mesma planta, dia e hora)`;
+      } else {
+        this.batchToggleWrap.hidden = true;
+        this.batchCheckbox.checked = false;
+      }
+    }
 
     const isNewSeedlingFlow =
       !isEditing &&
@@ -333,6 +370,10 @@ export class ModalView {
     const quantity =
       !isEditing && Number.isFinite(rawQty) && rawQty >= 1 ? Math.floor(rawQty) : 1;
 
+    const applyToBatch = Boolean(
+      isEditing && this.currentBatchIds.length > 1 && this.batchCheckbox?.checked
+    );
+
     const data = {
       quadrant: chosenQuadrant,
       crop: this.fields.crop.value.trim(),
@@ -341,13 +382,15 @@ export class ModalView {
       plantDate: this.fields.plantDate.value,
       transplantDate: isSeedlingMethod ? this.fields.transplantDate.value : "",
       seedlingSize: isSeedlingMethod ? this.fields.seedlingSize.value.trim() : "",
-      harvestDate: status === "colhido" ? (this.fields.harvestDate.value || getTodayISO()) : "",
-      failureDate: status === "falhou" ? (this.fields.failureDate.value || getTodayISO()) : "",
+      harvestDate: status === "colhido" ? this.fields.harvestDate.value || getTodayISO() : "",
+      failureDate: status === "falhou" ? this.fields.failureDate.value || getTodayISO() : "",
       failureReason: status === "falhou" ? this.fields.failureReason.value : "",
       substrate: this.fields.substrate.value.trim(),
       notes: this.fields.notes.value.trim(),
       archived: shouldArchive,
-      quantity
+      quantity,
+      applyToBatch,
+      batchIds: applyToBatch ? [...this.currentBatchIds] : []
     };
 
     if (isEditing) {

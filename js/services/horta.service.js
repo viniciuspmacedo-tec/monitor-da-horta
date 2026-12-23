@@ -44,11 +44,49 @@ export function getTodayISO() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function getHourBucket(record) {
+  const rawDate = record?.createdAt || record?.updatedAt;
+  if (rawDate) {
+    const parsed = new Date(rawDate);
+    if (!Number.isNaN(parsed.getTime())) {
+      const yyyy = parsed.getFullYear();
+      const mm = String(parsed.getMonth() + 1).padStart(2, "0");
+      const dd = String(parsed.getDate()).padStart(2, "0");
+      const hh = String(parsed.getHours()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}T${hh}`;
+    }
+  }
+  return `${record?.plantDate || ""}T00`;
+}
+
+export function getSeedlingBatchKey(record) {
+  if (record?.batchId) {
+    return `batch:${record.batchId}`;
+  }
+  const crop = (record?.crop || "").trim().toLowerCase();
+  const method = record?.method || "sementeira";
+  const plantDate = record?.plantDate || "";
+  const hourBucket = getHourBucket(record);
+  return [crop, method, plantDate, hourBucket].join("|");
+}
+
+export function getBatchRecords(records = [], targetRecord) {
+  if (!targetRecord || !Array.isArray(records)) return [];
+  if (targetRecord.batchId) {
+    return records.filter((r) => !r.archived && r.batchId === targetRecord.batchId);
+  }
+  const targetKey = getSeedlingBatchKey(targetRecord);
+  return records.filter((r) => !r.archived && getSeedlingBatchKey(r) === targetKey);
+}
+
 export function groupSimilarRecords(records = []) {
   const groupsMap = new Map();
 
   for (const record of records) {
     const status = record.status || "";
+    const isSeedlingLike =
+      status === "sementeira" || record.method === "sementeira";
+
     const outcomePart =
       status === "colhido"
         ? `colhido:${record.harvestDate || ""}`
@@ -58,14 +96,16 @@ export function groupSimilarRecords(records = []) {
             ? `canteiro:${record.transplantDate || ""}`
             : "sementeira";
 
-    const key = [
-      (record.crop || "").trim().toLowerCase(),
-      status,
-      record.quadrant || "SEM",
-      record.method || "",
-      record.plantDate || "",
-      outcomePart
-    ].join("|");
+    const key = isSeedlingLike
+      ? `${getSeedlingBatchKey(record)}|${status}|${record.quadrant || "SEM"}|${outcomePart}`
+      : [
+          (record.crop || "").trim().toLowerCase(),
+          status,
+          record.quadrant || "SEM",
+          record.method || "",
+          record.plantDate || "",
+          outcomePart
+        ].join("|");
 
     if (!groupsMap.has(key)) {
       groupsMap.set(key, {

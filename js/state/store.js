@@ -151,7 +151,7 @@ export class Store {
     );
   }
 
-  _normalizeRecord(raw = {}, { idOverride = null, fallbackBedId = null } = {}) {
+  _normalizeRecord(raw = {}, { idOverride = null, fallbackBedId = null, createdAtOverride = null, batchIdOverride = null } = {}) {
     const activeBed =
       (typeof this.getActiveBed === "function" ? this.getActiveBed() : null) ||
       this.state?.beds?.[0] ||
@@ -187,8 +187,11 @@ export class Store {
       (raw.id ? String(raw.id).trim() : "") ||
       `rec-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
+    const nowISO = new Date().toISOString();
+
     return {
       id,
+      batchId: batchIdOverride ?? raw.batchId ?? existingRecord?.batchId ?? null,
       bedId,
       quadrant,
       crop: String(raw.crop || "").trim(),
@@ -203,8 +206,8 @@ export class Store {
       substrate: String(raw.substrate || "").trim(),
       notes: String(raw.notes || "").trim(),
       archived: shouldArchive,
-      createdAt: existingRecord?.createdAt || raw.createdAt || new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      createdAt: createdAtOverride || existingRecord?.createdAt || raw.createdAt || nowISO,
+      updatedAt: nowISO
     };
   }
 
@@ -251,7 +254,7 @@ export class Store {
   }
 
   async saveRecord(recordData = {}) {
-    const { quantity: _ignoredQty, ...cleanInput } = recordData || {};
+    const { quantity: _ignoredQty, applyToBatch: _ignoredBatch, ...cleanInput } = recordData || {};
     const normalized = this._normalizeRecord(cleanInput);
 
     const currentRecords = Array.isArray(this.state?.records) ? this.state.records : [];
@@ -276,26 +279,35 @@ export class Store {
         ? Math.min(Math.floor(Number(quantity)), 500)
         : 1;
 
-    const { quantity: _ignoredQty, id: _ignoredId, ...cleanBase } = baseData || {};
-
-    if (count === 1) {
-      return this.saveRecord(cleanBase);
-    }
+    const { quantity: _ignoredQty, id: _ignoredId, applyToBatch: _ignoredBatch, ...cleanBase } = baseData || {};
 
     const activeBed =
       (typeof this.getActiveBed === "function" ? this.getActiveBed() : null) ||
       this.state?.beds?.[0] ||
       null;
 
-    const createdRecords = [];
     const baseTimestamp = Date.now();
+    const sharedCreatedAt = new Date(baseTimestamp).toISOString();
+    const sharedBatchId = count > 1 ? `batch-${baseTimestamp}-${Math.random().toString(36).slice(2, 7)}` : null;
+
+    if (count === 1) {
+      return this.saveRecord({
+        ...cleanBase,
+        createdAt: sharedCreatedAt,
+        batchId: null
+      });
+    }
+
+    const createdRecords = [];
 
     for (let i = 0; i < count; i += 1) {
       const idOverride = `rec-${baseTimestamp}-${i}-${Math.random().toString(36).slice(2, 6)}`;
       createdRecords.push(
         this._normalizeRecord(cleanBase, {
           idOverride,
-          fallbackBedId: activeBed?.id || "bed-1"
+          fallbackBedId: activeBed?.id || "bed-1",
+          createdAtOverride: sharedCreatedAt,
+          batchIdOverride: sharedBatchId
         })
       );
     }
@@ -308,6 +320,45 @@ export class Store {
 
     await this.persist();
     return createdRecords;
+  }
+
+  async updateManyRecords(ids = [], patchData = {}) {
+    const targetIds = new Set(Array.isArray(ids) ? ids.filter(Boolean) : []);
+    if (!targetIds.size) return [];
+
+    const currentRecords = Array.isArray(this.state?.records) ? this.state.records : [];
+    const activeBed = this.getActiveBed();
+    const updated = [];
+
+    const nextRecords = currentRecords.map((rec) => {
+      if (!targetIds.has(rec.id)) return rec;
+
+      const merged = this._normalizeRecord(
+        {
+          ...rec,
+          ...patchData,
+          id: rec.id,
+          batchId: rec.batchId || patchData.batchId || null,
+          createdAt: rec.createdAt
+        },
+        {
+          idOverride: rec.id,
+          fallbackBedId: rec.bedId || activeBed?.id || "bed-1",
+          createdAtOverride: rec.createdAt,
+          batchIdOverride: rec.batchId || patchData.batchId || null
+        }
+      );
+      updated.push(merged);
+      return merged;
+    });
+
+    this.state = {
+      ...this.state,
+      records: nextRecords
+    };
+
+    await this.persist();
+    return updated;
   }
 
   async archiveRecord(recordId) {

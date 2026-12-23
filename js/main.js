@@ -3,6 +3,7 @@ import { LocalStorageService } from "./services/storage.service.js";
 import { AuthService } from "./services/auth.service.js";
 import { FirestoreStorageService } from "./services/firestore.service.js";
 import { firebaseApp, isFirebaseConfigured } from "./config/firebase.config.js";
+import { getBatchRecords } from "./services/horta.service.js";
 import { GridView } from "./ui/grid.view.js";
 import { HistoryView } from "./ui/history.view.js";
 import { ModalView } from "./ui/modal.view.js";
@@ -72,12 +73,19 @@ const btnCloseChooser = document.getElementById("btn-close-chooser");
 const btnChooserAddNew = document.getElementById("btn-chooser-add-new");
 const chooserAddLabelEl = document.getElementById("chooser-add-label");
 
+let activeModalRecord = null;
+
 function isSeedlingEntry(record) {
   return Boolean(
     record &&
       (record.status === "sementeira" ||
         ((!record.quadrant || record.quadrant === "SEM") && record.status !== "canteiro"))
   );
+}
+
+function openRecordModal(coord, record = null, preset = {}) {
+  activeModalRecord = record || null;
+  modalView?.open(coord, record, preset);
 }
 
 function renderIcons() {
@@ -280,7 +288,7 @@ function openQuadrantChooser(coord, items) {
     editBtn.textContent = "Editar";
     editBtn.addEventListener("click", () => {
       closeChooserModal();
-      modalView?.open(coord, rec);
+      openRecordModal(coord, rec);
     });
 
     row.appendChild(info);
@@ -291,7 +299,7 @@ function openQuadrantChooser(coord, items) {
   if (btnChooserAddNew) {
     btnChooserAddNew.onclick = () => {
       closeChooserModal();
-      modalView?.open(coord, null, {
+      openRecordModal(coord, null, {
         quadrant: coord,
         status: "canteiro",
         method: "direto"
@@ -321,16 +329,36 @@ try {
     formEl: document.getElementById("cultivo-form"),
     getBedContext: () => {
       const activeBed = typeof store.getActiveBed === "function" ? store.getActiveBed() : null;
+      const allRecords = Array.isArray(store.state?.records) ? store.state.records : [];
+      const batchRecords = activeModalRecord
+        ? getBatchRecords(allRecords, activeModalRecord)
+        : [];
       return {
         activeBed,
         activeRecords:
           activeBed && typeof store.getActiveRecordsForBed === "function"
             ? store.getActiveRecordsForBed(activeBed.id)
-            : []
+            : [],
+        batchRecords
       };
     },
     onSave: async (data) => {
-      const { quantity = 1, ...recordData } = data || {};
+      const {
+        quantity = 1,
+        applyToBatch = false,
+        batchIds = [],
+        ...recordData
+      } = data || {};
+
+      if (recordData.id && applyToBatch && Array.isArray(batchIds) && batchIds.length > 1) {
+        const { id: _ignoredId, ...patchData } = recordData;
+        if (typeof store.updateManyRecords === "function") {
+          await store.updateManyRecords(batchIds, patchData);
+          activeModalRecord = null;
+          return;
+        }
+      }
+
       const qty =
         Number.isFinite(Number(quantity)) && Number(quantity) > 1
           ? Math.floor(Number(quantity))
@@ -338,20 +366,14 @@ try {
 
       if (qty > 1 && typeof store.saveManyRecords === "function") {
         await store.saveManyRecords(recordData, qty);
-        return;
-      }
-
-      if (qty > 1 && typeof store.saveRecord === "function") {
-        for (let i = 0; i < qty; i += 1) {
-          const { id: _id, ...withoutId } = recordData;
-          await store.saveRecord(withoutId);
-        }
+        activeModalRecord = null;
         return;
       }
 
       if (typeof store.saveRecord === "function") {
         await store.saveRecord(recordData);
       }
+      activeModalRecord = null;
     },
     onArchive: async (id) => {
       if (typeof store.archiveRecord === "function") {
@@ -371,14 +393,20 @@ try {
     dimensionLabelEl,
     seedlingListEl,
     onSelectQuadrant: (coord, record) => {
-      modalView?.open(coord, record);
+      openRecordModal(coord, record);
     },
     onSelectRecord: (record) => {
-      modalView?.open(record.quadrant || "SEM", record);
+      openRecordModal(record.quadrant || "SEM", record);
     },
     onDuplicateRecord: (record) => {
-      const { id: _ignoredId, createdAt: _createdAt, updatedAt: _updatedAt, ...templateData } = record || {};
-      modalView?.open(record.quadrant || "SEM", null, {
+      const {
+        id: _ignoredId,
+        createdAt: _createdAt,
+        updatedAt: _updatedAt,
+        batchId: _batchId,
+        ...templateData
+      } = record || {};
+      openRecordModal(record.quadrant || "SEM", null, {
         ...templateData,
         status: "sementeira",
         method: "sementeira",
@@ -401,7 +429,7 @@ try {
     statusSelect: historyStatusSelect,
     onEditRecord: (record) => {
       setActiveTab("grid");
-      modalView?.open(record.quadrant || "SEM", record);
+      openRecordModal(record.quadrant || "SEM", record);
     }
   });
 } catch (err) {
@@ -460,7 +488,7 @@ tabGrid?.addEventListener("click", () => setActiveTab("grid"));
 tabHistory?.addEventListener("click", () => setActiveTab("history"));
 
 btnNewSeedling?.addEventListener("click", () => {
-  modalView?.open("SEM", null, {
+  openRecordModal("SEM", null, {
     status: "sementeira",
     method: "sementeira"
   });

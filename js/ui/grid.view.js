@@ -270,7 +270,7 @@ export class GridView {
         return;
       }
 
-      const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...cloneData } = rec || {};
+      const { id: _id, createdAt: _createdAt, updatedAt: _updatedAt, batchId: _batchId, ...cloneData } = rec || {};
       this.onSelectQuadrant?.(rec.quadrant || "SEM", null, {
         ...cloneData,
         status: "sementeira",

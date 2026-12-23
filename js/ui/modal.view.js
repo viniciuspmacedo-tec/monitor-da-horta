@@ -81,6 +81,7 @@ export class ModalView {
       if (this.fields.method.value === "direto" && this.fields.status.value === "sementeira") {
         this.fields.status.value = "canteiro";
       }
+      this.fields.quadrant?.setCustomValidity("");
       this.syncConditionalFields();
     });
 
@@ -105,7 +106,12 @@ export class ModalView {
         this.fields.failureDate.value = today;
       }
 
+      this.fields.quadrant?.setCustomValidity("");
       this.syncConditionalFields();
+    });
+
+    this.fields.quadrant?.addEventListener("change", () => {
+      this.fields.quadrant?.setCustomValidity("");
     });
 
     this.btnDuplicate?.addEventListener("click", () => {
@@ -147,6 +153,17 @@ export class ModalView {
 
     this.formEl.addEventListener("submit", async (e) => {
       e.preventDefault();
+
+      const status = this.fields.status?.value;
+      const quadrant = this.fields.quadrant?.value;
+      if (status === "canteiro" && (!quadrant || quadrant === "SEM")) {
+        this.fields.quadrant?.setCustomValidity("Selecione um quadrante do canteiro (ex: A1).");
+        this.fields.quadrant?.reportValidity();
+        this.fields.quadrant?.focus();
+        return;
+      }
+      this.fields.quadrant?.setCustomValidity("");
+
       await this.onSave(this.collectFormData());
       this.close();
     });
@@ -163,19 +180,33 @@ export class ModalView {
       }
       if (currentRecordId && r.id === currentRecordId) continue;
 
-      const list = occupantsByCoord.get(r.quadrant) || [];
-      if (r.crop) list.push(r.crop);
-      occupantsByCoord.set(r.quadrant, list);
+      const cropName = String(r.crop || "").trim();
+      if (!cropName) continue;
+
+      const cropCounts = occupantsByCoord.get(r.quadrant) || new Map();
+      cropCounts.set(cropName, (cropCounts.get(cropName) || 0) + 1);
+      occupantsByCoord.set(r.quadrant, cropCounts);
     }
 
     const options = [`<option value="SEM">Sementeira (aguardando quadrante)</option>`];
 
     for (const coord of coords) {
-      const occupants = occupantsByCoord.get(coord) || [];
-      const label = occupants.length
-        ? `${coord} (${occupants.length}x: ${occupants.join(", ")})`
-        : `${coord} (livre)`;
-      options.push(`<option value="${coord}">${label}</option>`);
+      const cropCounts = occupantsByCoord.get(coord);
+      if (!cropCounts || cropCounts.size === 0) {
+        options.push(`<option value="${coord}">${coord} (livre)</option>`);
+        continue;
+      }
+
+      let totalCount = 0;
+      const uniqueLabels = [];
+      for (const [cropName, count] of cropCounts.entries()) {
+        totalCount += count;
+        uniqueLabels.push(count > 1 ? `${cropName} (${count}x)` : cropName);
+      }
+
+      options.push(
+        `<option value="${coord}">${coord} (${totalCount}x: ${uniqueLabels.join(", ")})</option>`
+      );
     }
 
     if (currentQuadrant && currentQuadrant !== "SEM" && !coords.includes(currentQuadrant)) {
@@ -188,6 +219,7 @@ export class ModalView {
 
   open(quadrant, record = null, preset = {}) {
     this.formEl.reset();
+    this.fields.quadrant?.setCustomValidity("");
     this.targetQuadrantOnOpen = quadrant || "SEM";
     const isEditing = Boolean(record?.id);
     const seed = preset || {};
@@ -294,6 +326,7 @@ export class ModalView {
   }
 
   close() {
+    this.fields.quadrant?.setCustomValidity("");
     this.dialogEl.close();
   }
 
@@ -313,8 +346,24 @@ export class ModalView {
       }
     });
 
+    const semOption = this.fields.quadrant?.querySelector('option[value="SEM"]');
+
     if (status === "sementeira" && method === "sementeira" && this.fields.quadrant) {
+      if (semOption) semOption.disabled = false;
       this.fields.quadrant.value = "SEM";
+      this.fields.quadrant.required = false;
+    } else if (status === "canteiro" && this.fields.quadrant) {
+      if (semOption) semOption.disabled = true;
+      this.fields.quadrant.required = true;
+      if (this.fields.quadrant.value === "SEM") {
+        const firstCoordOption = Array.from(this.fields.quadrant.options).find(
+          (opt) => opt.value && opt.value !== "SEM" && !opt.disabled
+        );
+        this.fields.quadrant.value = firstCoordOption ? firstCoordOption.value : "";
+      }
+    } else {
+      if (semOption) semOption.disabled = false;
+      if (this.fields.quadrant) this.fields.quadrant.required = false;
     }
 
     const showTransplant = method === "sementeira" && status !== "sementeira";

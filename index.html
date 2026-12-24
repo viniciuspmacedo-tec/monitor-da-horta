@@ -34,10 +34,15 @@
           <i data-lucide="plus"></i>
           <span>Nova Sementeira</span>
         </button>
+        <button id="btn-open-seeds" class="btn btn--secondary" type="button">
+          <i data-lucide="book-open"></i>
+          <span>Sementes</span>
+        </button>
         <button id="btn-open-backup" class="btn btn--secondary" type="button">
           <i data-lucide="database"></i>
           <span>Backup</span>
         </button>
+
       </div>
     </header>
 
@@ -161,10 +166,17 @@
         <div class="form-row">
           <div class="form-group">
             <label for="field-crop">Cultura / Planta *</label>
-            <input id="field-crop" class="input" type="text" required
-              placeholder="Ex: Alface Americana, Rúcula, Tomate" />
+            <input
+              id="field-crop"
+              class="input"
+              type="text"
+              required
+              list="seed-catalog-list"
+              autocomplete="off"
+              placeholder="Escolha no banco ou digite uma planta avulsa"
+            />
+            <datalist id="seed-catalog-list"></datalist>
           </div>
-
           <div class="form-group">
             <label for="field-status">Status do Registro *</label>
             <select id="field-status" class="input" required>
@@ -350,6 +362,92 @@
     </div>
   </dialog>
 
+  <!-- Modal Cadastro de Sementes -->
+  <dialog id="seeds-modal" class="modal">
+    <div class="modal__box">
+      <header class="modal__header">
+        <h2>Banco de Sementes</h2>
+        <button id="btn-close-seeds" class="btn-close" type="button" aria-label="Fechar">
+          <i data-lucide="x"></i>
+        </button>
+      </header>
+
+      <div class="modal__body">
+        <form id="seed-form" class="form-group" style="gap: 12px;">
+          <input type="hidden" id="seed-id" />
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="seed-name">Nome da Semente / Planta *</label>
+              <input id="seed-name" class="input" type="text" required placeholder="Ex: Alface Americana" />
+            </div>
+
+            <div class="form-group">
+              <label for="seed-default-method">Método Padrão *</label>
+              <select id="seed-default-method" class="input" required>
+                <option value="sementeira">Sementeira</option>
+                <option value="direto">Direto no Canteiro</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="seed-germ-min">Germinação mín. (dias)</label>
+              <input id="seed-germ-min" class="input" type="number" min="0" max="365" />
+            </div>
+            <div class="form-group">
+              <label for="seed-germ-max">Germinação máx. (dias)</label>
+              <input id="seed-germ-max" class="input" type="number" min="0" max="365" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="seed-transplant-min">Transplante mín. (dias)</label>
+              <input id="seed-transplant-min" class="input" type="number" min="0" max="365" />
+            </div>
+            <div class="form-group">
+              <label for="seed-transplant-max">Transplante máx. (dias)</label>
+              <input id="seed-transplant-max" class="input" type="number" min="0" max="365" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="seed-cycle-min">Ciclo / Colheita mín. (dias)</label>
+              <input id="seed-cycle-min" class="input" type="number" min="0" max="730" />
+            </div>
+            <div class="form-group">
+              <label for="seed-cycle-max">Ciclo / Colheita máx. (dias)</label>
+              <input id="seed-cycle-max" class="input" type="number" min="0" max="730" />
+            </div>
+          </div>
+
+          <p id="seed-form-error" class="seedling-section__subtitle" style="color: #b91c1c;" hidden></p>
+
+          <div class="action-row">
+            <button id="btn-save-seed" class="btn btn--primary btn--sm" type="submit">
+              <i data-lucide="check"></i>
+              <span>Salvar Semente</span>
+            </button>
+            <button id="btn-reset-seed-form" class="btn btn--secondary btn--sm" type="button">
+              Limpar
+            </button>
+          </div>
+        </form>
+
+        <hr />
+
+        <div id="seed-catalog-list-ui" class="chooser-list"></div>
+      </div>
+
+      <footer class="modal__footer">
+        <button id="btn-cancel-seeds" class="btn btn--secondary" type="button">Fechar</button>
+      </footer>
+    </div>
+  </dialog>
+
   <!-- Modal seletor de múltiplos cultivos no quadrante -->
   <dialog id="quadrant-chooser-modal" class="modal">
     <div class="modal__box">
@@ -426,11 +524,7 @@
         <span class="quadrant-card__coord" data-coord></span>
         <div class="quadrant-card__top-actions">
           <span class="badge" data-top-badge></span>
-          <button
-            type="button"
-            class="quadrant-card__add-btn"
-            data-add-crop
-          >+</button>
+          <button type="button" class="quadrant-card__add-btn" data-add-crop>+</button>
         </div>
       </div>
       <div class="quadrant-card__mobile-summary">

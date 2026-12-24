@@ -339,7 +339,8 @@ try {
           activeBed && typeof store.getActiveRecordsForBed === "function"
             ? store.getActiveRecordsForBed(activeBed.id)
             : [],
-        batchRecords
+        batchRecords,
+        seedCatalog: typeof store.getSeedCatalog === "function" ? store.getSeedCatalog() : []
       };
     },
     onSave: async (data) => {
@@ -681,9 +682,163 @@ function bindBackupEvents() {
   }
 }
 
+function bindSeedCatalogEvents() {
+  const seedsModal = document.getElementById("seeds-modal");
+  const btnOpenSeeds = document.getElementById("btn-open-seeds");
+  const btnCloseSeeds = document.getElementById("btn-close-seeds");
+  const btnCancelSeeds = document.getElementById("btn-cancel-seeds");
+  const seedForm = document.getElementById("seed-form");
+  const seedIdInput = document.getElementById("seed-id");
+  const seedNameInput = document.getElementById("seed-name");
+  const seedMethodInput = document.getElementById("seed-default-method");
+  const seedGermMin = document.getElementById("seed-germ-min");
+  const seedGermMax = document.getElementById("seed-germ-max");
+  const seedTransplantMin = document.getElementById("seed-transplant-min");
+  const seedTransplantMax = document.getElementById("seed-transplant-max");
+  const seedCycleMin = document.getElementById("seed-cycle-min");
+  const seedCycleMax = document.getElementById("seed-cycle-max");
+  const seedFormError = document.getElementById("seed-form-error");
+  const btnResetSeedForm = document.getElementById("btn-reset-seed-form");
+  const seedListUi = document.getElementById("seed-catalog-list-ui");
+
+  if (!seedsModal || !btnOpenSeeds || !seedForm) return;
+
+  const formatRange = (min, max, label) => {
+    if (min == null && max == null) return null;
+    if (min != null && max != null) return `${label}: ${min}–${max}d`;
+    return `${label}: ${min ?? max}d`;
+  };
+
+  const resetSeedForm = () => {
+    seedForm.reset();
+    if (seedIdInput) seedIdInput.value = "";
+    if (seedMethodInput) seedMethodInput.value = "sementeira";
+    if (seedFormError) {
+      seedFormError.hidden = true;
+      seedFormError.textContent = "";
+    }
+  };
+
+  const renderSeedList = () => {
+    if (!seedListUi) return;
+    const catalog = typeof store.getSeedCatalog === "function" ? store.getSeedCatalog() : [];
+
+    if (!catalog.length) {
+      seedListUi.innerHTML = `<p class="seedling-section__subtitle">Nenhuma semente cadastrada ainda.</p>`;
+      return;
+    }
+
+    seedListUi.innerHTML = "";
+    catalog.forEach((seed) => {
+      const row = document.createElement("div");
+      row.className = "chooser-item";
+
+      const info = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "chooser-item__title";
+      title.textContent = `${seed.name} (${seed.defaultMethod === "direto" ? "Direto" : "Sementeira"})`;
+
+      const parts = [
+        formatRange(seed.germinationDaysMin, seed.germinationDaysMax, "Germ."),
+        formatRange(seed.transplantDaysMin, seed.transplantDaysMax, "Transp."),
+        formatRange(seed.cycleDaysMin, seed.cycleDaysMax, "Ciclo")
+      ].filter(Boolean);
+
+      const meta = document.createElement("div");
+      meta.className = "chooser-item__meta";
+      meta.textContent = parts.length ? parts.join(" • ") : "Sem tempos informados";
+
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      const actions = document.createElement("div");
+      actions.className = "action-row";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn btn--secondary btn--sm";
+      editBtn.textContent = "Editar";
+      editBtn.addEventListener("click", () => {
+        if (seedIdInput) seedIdInput.value = seed.id;
+        if (seedNameInput) seedNameInput.value = seed.name;
+        if (seedMethodInput) seedMethodInput.value = seed.defaultMethod || "sementeira";
+        if (seedGermMin) seedGermMin.value = seed.germinationDaysMin ?? "";
+        if (seedGermMax) seedGermMax.value = seed.germinationDaysMax ?? "";
+        if (seedTransplantMin) seedTransplantMin.value = seed.transplantDaysMin ?? "";
+        if (seedTransplantMax) seedTransplantMax.value = seed.transplantDaysMax ?? "";
+        if (seedCycleMin) seedCycleMin.value = seed.cycleDaysMin ?? "";
+        if (seedCycleMax) seedCycleMax.value = seed.cycleDaysMax ?? "";
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn--danger-outline btn--sm";
+      delBtn.textContent = "Excluir";
+      delBtn.addEventListener("click", async () => {
+        if (!confirm(`Excluir "${seed.name}" do banco de sementes?`)) return;
+        await store.deleteSeed?.(seed.id);
+        renderSeedList();
+      });
+
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(info);
+      row.appendChild(actions);
+      seedListUi.appendChild(row);
+    });
+  };
+
+  const closeSeedsModal = () => {
+    if (typeof seedsModal.close === "function") seedsModal.close();
+    else seedsModal.removeAttribute("open");
+  };
+
+  btnOpenSeeds.addEventListener("click", () => {
+    resetSeedForm();
+    renderSeedList();
+    if (typeof seedsModal.showModal === "function") seedsModal.showModal();
+    else seedsModal.setAttribute("open", "");
+    renderIcons();
+  });
+
+  btnCloseSeeds?.addEventListener("click", closeSeedsModal);
+  btnCancelSeeds?.addEventListener("click", closeSeedsModal);
+  btnResetSeedForm?.addEventListener("click", resetSeedForm);
+
+  seedForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (seedFormError) {
+      seedFormError.hidden = true;
+      seedFormError.textContent = "";
+    }
+
+    try {
+      await store.saveSeed?.({
+        id: seedIdInput?.value || undefined,
+        name: seedNameInput?.value || "",
+        defaultMethod: seedMethodInput?.value || "sementeira",
+        germinationDaysMin: seedGermMin?.value,
+        germinationDaysMax: seedGermMax?.value,
+        transplantDaysMin: seedTransplantMin?.value,
+        transplantDaysMax: seedTransplantMax?.value,
+        cycleDaysMin: seedCycleMin?.value,
+        cycleDaysMax: seedCycleMax?.value
+      });
+      resetSeedForm();
+      renderSeedList();
+    } catch (err) {
+      if (seedFormError) {
+        seedFormError.textContent = err?.message || "Não foi possível salvar a semente.";
+        seedFormError.hidden = false;
+      }
+    }
+  });
+}
+
 async function init() {
   bindAuthEvents();
   bindBackupEvents();
+  bindSeedCatalogEvents();
 
   if (typeof store.subscribe === "function") {
     store.subscribe((nextState) => {

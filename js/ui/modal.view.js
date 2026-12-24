@@ -13,6 +13,8 @@ export class ModalView {
       quadrant: formEl.querySelector("#field-quadrant"),
       recordId: formEl.querySelector("#field-record-id"),
       crop: formEl.querySelector("#field-crop"),
+      seedSelect: formEl.querySelector("#field-seed-select"),
+      seedList: formEl.querySelector("#seed-catalog-list"),
       status: formEl.querySelector("#field-status"),
       method: formEl.querySelector("#field-method"),
       quantity: formEl.querySelector("#field-quantity") || formEl.querySelector("#input-quantity"),
@@ -42,6 +44,7 @@ export class ModalView {
     this.targetQuadrantOnOpen = null;
     this.isNewSeedlingFlow = false;
     this.currentBatchIds = [];
+    this.currentSeedCatalog = [];
 
     this._ensureBatchToggle();
     this.bindEvents();
@@ -76,7 +79,78 @@ export class ModalView {
     this.batchLabel = text;
   }
 
+  _populateSeedCatalog(catalog = []) {
+    this.currentSeedCatalog = Array.isArray(catalog) ? catalog : [];
+
+    if (this.fields.seedList) {
+      this.fields.seedList.innerHTML = this.currentSeedCatalog
+        .map((seed) => {
+          const safeName = String(seed.name || "").replace(/"/g, "&quot;");
+          return `<option value="${safeName}"></option>`;
+        })
+        .join("");
+    }
+
+    if (this.fields.seedSelect) {
+      const placeholder = this.currentSeedCatalog.length
+        ? "Selecionar do banco de sementes (opcional)..."
+        : "Banco de sementes vazio (digite abaixo)";
+
+      const options = [`<option value="">${placeholder}</option>`];
+      for (const seed of this.currentSeedCatalog) {
+        const safeName = String(seed.name || "").replace(/"/g, "&quot;");
+        options.push(`<option value="${safeName}">${seed.name}</option>`);
+      }
+
+      this.fields.seedSelect.innerHTML = options.join("");
+      this.fields.seedSelect.value = "";
+    }
+  }
+
+  _syncSeedSelectWithCrop() {
+    if (!this.fields.seedSelect) return;
+    const typed = String(this.fields.crop?.value || "").trim().toLowerCase();
+    const match = this.currentSeedCatalog.find(
+      (s) => String(s.name || "").trim().toLowerCase() === typed
+    );
+    this.fields.seedSelect.value = match ? match.name : "";
+  }
+
+  _applySeedDefaultMethod() {
+    const typedName = String(this.fields.crop?.value || "").trim().toLowerCase();
+    if (!typedName) return;
+
+    const match = this.currentSeedCatalog.find(
+      (s) => String(s.name || "").trim().toLowerCase() === typedName
+    );
+    if (!match || !match.defaultMethod) return;
+
+    if (this.fields.method) {
+      this.fields.method.value = match.defaultMethod;
+      if (match.defaultMethod === "direto" && this.fields.status?.value === "sementeira") {
+        this.fields.status.value = "canteiro";
+      }
+      this.syncConditionalFields();
+    }
+  }
+
   bindEvents() {
+    this.fields.seedSelect?.addEventListener("change", () => {
+      const chosen = this.fields.seedSelect.value;
+      if (!chosen) return;
+      this.fields.crop.value = chosen;
+      this._applySeedDefaultMethod();
+    });
+
+    this.fields.crop?.addEventListener("input", () => {
+      this._syncSeedSelectWithCrop();
+    });
+
+    this.fields.crop?.addEventListener("change", () => {
+      this._syncSeedSelectWithCrop();
+      this._applySeedDefaultMethod();
+    });
+
     this.fields.method.addEventListener("change", () => {
       if (this.fields.method.value === "direto" && this.fields.status.value === "sementeira") {
         this.fields.status.value = "canteiro";
@@ -226,6 +300,8 @@ export class ModalView {
     this.fields.recordId.value = isEditing ? record.id : "";
 
     const ctx = typeof this.getBedContext === "function" ? this.getBedContext() : {};
+    this._populateSeedCatalog(ctx?.seedCatalog || []);
+
     const batchRecords = Array.isArray(ctx?.batchRecords) ? ctx.batchRecords : [];
     this.currentBatchIds =
       isEditing && batchRecords.length > 1 ? batchRecords.map((r) => r.id) : [];
@@ -321,6 +397,7 @@ export class ModalView {
       this.fields.notes.value = seed.notes || "";
     }
 
+    this._syncSeedSelectWithCrop();
     this.syncConditionalFields();
     this.dialogEl.showModal();
   }

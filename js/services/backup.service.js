@@ -1,3 +1,5 @@
+import { normalizeSeedCatalog } from "../data/seeds.catalog.js";
+
 export class BackupService {
   exportToFile(state, filenamePrefix = "horta-backup") {
     const payload = {
@@ -5,7 +7,8 @@ export class BackupService {
       exportedAt: new Date().toISOString(),
       beds: Array.isArray(state?.beds) ? state.beds : [],
       activeBedId: state?.activeBedId || state?.beds?.[0]?.id || "bed-1",
-      records: Array.isArray(state?.records) ? state.records : []
+      records: Array.isArray(state?.records) ? state.records : [],
+      seedCatalog: normalizeSeedCatalog(state?.seedCatalog)
     };
 
     const json = JSON.stringify(payload, null, 2);
@@ -64,7 +67,8 @@ export class BackupService {
     return {
       beds: parsed.beds,
       activeBedId,
-      records: parsed.records
+      records: parsed.records,
+      seedCatalog: normalizeSeedCatalog(parsed.seedCatalog)
     };
   }
 }

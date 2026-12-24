@@ -1,3 +1,5 @@
+import { normalizeSeedCatalog, normalizeSeedItem } from "../data/seeds.catalog.js";
+
 export class Store {
   constructor(storageService) {
     this.storage = storageService;
@@ -5,7 +7,8 @@ export class Store {
     this.state = {
       beds: [{ id: "bed-1", name: "Canteiro Principal (1,2m²)", rows: 3, cols: 3 }],
       activeBedId: "bed-1",
-      records: []
+      records: [],
+      seedCatalog: []
     };
   }
 
@@ -36,7 +39,8 @@ export class Store {
         this.state = {
           beds: saved.beds,
           activeBedId,
-          records: normalizedRecords
+          records: normalizedRecords,
+          seedCatalog: normalizeSeedCatalog(saved.seedCatalog)
         };
       }
     } catch (err) {
@@ -54,6 +58,53 @@ export class Store {
       console.warn("Falha ao persistir estado:", err);
     }
     this.notify();
+  }
+
+  getSeedCatalog() {
+    return Array.isArray(this.state?.seedCatalog) ? this.state.seedCatalog : [];
+  }
+
+  async saveSeed(seedInput = {}) {
+    const normalized = normalizeSeedItem(seedInput);
+    if (!normalized) return null;
+
+    const current = this.getSeedCatalog();
+    const targetKey = normalized.name.toLowerCase();
+
+    const existsById = current.some((s) => s.id === normalized.id);
+    const existsByName = current.some(
+      (s) => s.name.toLowerCase() === targetKey && s.id !== normalized.id
+    );
+
+    if (existsByName) {
+      throw new Error(`Já existe uma semente cadastrada com o nome "${normalized.name}".`);
+    }
+
+    const nextCatalog = existsById
+      ? current.map((s) => (s.id === normalized.id ? normalized : s))
+      : [normalized, ...current];
+
+    this.state = {
+      ...this.state,
+      seedCatalog: nextCatalog
+    };
+
+    await this.persist();
+    return normalized;
+  }
+
+  async deleteSeed(seedId) {
+    if (!seedId) return;
+    const current = this.getSeedCatalog();
+    const nextCatalog = current.filter((s) => s.id !== seedId);
+    if (nextCatalog.length === current.length) return;
+
+    this.state = {
+      ...this.state,
+      seedCatalog: nextCatalog
+    };
+
+    await this.persist();
   }
 
   async setActiveBed(bedId) {
@@ -105,13 +156,8 @@ export class Store {
     const parsedRows = parseInt(rows, 10);
     const parsedCols = parseInt(cols, 10);
 
-    const cleanRows = Number.isNaN(parsedRows)
-      ? 3
-      : Math.min(8, Math.max(1, parsedRows));
-
-    const cleanCols = Number.isNaN(parsedCols)
-      ? 3
-      : Math.min(8, Math.max(1, parsedCols));
+    const cleanRows = Number.isNaN(parsedRows) ? 3 : Math.min(8, Math.max(1, parsedRows));
+    const cleanCols = Number.isNaN(parsedCols) ? 3 : Math.min(8, Math.max(1, parsedCols));
 
     const bed = this.getActiveBed();
     if (!bed) return;
@@ -254,7 +300,12 @@ export class Store {
   }
 
   async saveRecord(recordData = {}) {
-    const { quantity: _ignoredQty, applyToBatch: _ignoredBatch, ...cleanInput } = recordData || {};
+    const {
+      quantity: _ignoredQty,
+      applyToBatch: _ignoredBatch,
+      batchIds: _ignoredIds,
+      ...cleanInput
+    } = recordData || {};
     const normalized = this._normalizeRecord(cleanInput);
 
     const currentRecords = Array.isArray(this.state?.records) ? this.state.records : [];
@@ -279,7 +330,13 @@ export class Store {
         ? Math.min(Math.floor(Number(quantity)), 500)
         : 1;
 
-    const { quantity: _ignoredQty, id: _ignoredId, applyToBatch: _ignoredBatch, ...cleanBase } = baseData || {};
+    const {
+      quantity: _ignoredQty,
+      id: _ignoredId,
+      applyToBatch: _ignoredBatch,
+      batchIds: _ignoredIds,
+      ...cleanBase
+    } = baseData || {};
 
     const activeBed =
       (typeof this.getActiveBed === "function" ? this.getActiveBed() : null) ||
@@ -288,7 +345,8 @@ export class Store {
 
     const baseTimestamp = Date.now();
     const sharedCreatedAt = new Date(baseTimestamp).toISOString();
-    const sharedBatchId = count > 1 ? `batch-${baseTimestamp}-${Math.random().toString(36).slice(2, 7)}` : null;
+    const sharedBatchId =
+      count > 1 ? `batch-${baseTimestamp}-${Math.random().toString(36).slice(2, 7)}` : null;
 
     if (count === 1) {
       return this.saveRecord({
@@ -385,7 +443,8 @@ export class Store {
     this.state = {
       beds: nextBeds,
       activeBedId: nextActiveBedId,
-      records: nextRecords
+      records: nextRecords,
+      seedCatalog: normalizeSeedCatalog(newData?.seedCatalog)
     };
     await this.persist();
   }

@@ -78,8 +78,8 @@ let activeModalRecord = null;
 function isSeedlingEntry(record) {
   return Boolean(
     record &&
-      (record.status === "sementeira" ||
-        ((!record.quadrant || record.quadrant === "SEM") && record.status !== "canteiro"))
+    (record.status === "sementeira" ||
+      ((!record.quadrant || record.quadrant === "SEM") && record.status !== "canteiro"))
   );
 }
 
@@ -256,9 +256,8 @@ function openQuadrantChooser(coord, items) {
 
   const listItems = Array.isArray(items) ? items : [];
   if (chooserTitleEl) {
-    chooserTitleEl.textContent = `Quadrante ${coord} — ${listItems.length} ${
-      listItems.length === 1 ? "registro" : "registros"
-    }`;
+    chooserTitleEl.textContent = `Quadrante ${coord} — ${listItems.length} ${listItems.length === 1 ? "registro" : "registros"
+      }`;
   }
   if (chooserAddLabelEl) {
     chooserAddLabelEl.textContent = `Adicionar outro cultivo em ${coord}`;
@@ -477,7 +476,10 @@ function renderAll(state) {
       (r) => r.bedId === activeBed.id || isSeedlingEntry(r)
     );
 
-    gridView?.render?.(activeBed, activeRecordsForGrid, relevantRecords);
+    const seedCatalog =
+      typeof store.getSeedCatalog === "function" ? store.getSeedCatalog() : [];
+
+    gridView?.render?.(activeBed, activeRecordsForGrid, relevantRecords, seedCatalog);
     historyView?.render?.(relevantRecords);
     renderIcons();
   } catch (err) {

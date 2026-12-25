@@ -364,6 +364,7 @@
     max-width: none;
   }
 }
+
 /* ==========================================================================
    4. MOLDURA DO CANTEIRO E GRADE DE QUADRANTES
    ========================================================================== */
@@ -900,7 +901,7 @@
   padding: 8px 10px;
 }
 
-.seedling-batch__details > summary {
+.seedling-batch__details>summary {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text-secondary, #5f665f);
@@ -908,7 +909,7 @@
   list-style: none;
 }
 
-.seedling-batch__details > summary::-webkit-details-marker {
+.seedling-batch__details>summary::-webkit-details-marker {
   display: none;
 }
 
@@ -1104,6 +1105,15 @@
     font-weight: 600;
     line-height: 1.15;
     color: var(--text-secondary, #5f665f);
+  }
+
+  .quadrant-mini-card--ready {
+    border-top-color: #15803d;
+    background-color: #f0fdf4;
+  }
+
+  .quadrant-mini-card--overdue {
+    border-top-color: var(--accent-amber, #b45309);
   }
 
   .horta-grid[data-cols="5"] .quadrant-card__crops-desktop,

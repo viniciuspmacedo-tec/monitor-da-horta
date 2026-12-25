@@ -119,3 +119,93 @@ export function groupSimilarRecords(records = []) {
 
   return Array.from(groupsMap.values());
 }
+
+export function findSeedForRecord(seedCatalog = [], record = {}) {
+  const cropName = String(record?.crop || "").trim().toLowerCase();
+  if (!cropName || !Array.isArray(seedCatalog)) return null;
+  return (
+    seedCatalog.find((s) => String(s?.name || "").trim().toLowerCase() === cropName) || null
+  );
+}
+
+export function getHarvestEstimate(record = {}, seed = null, elapsedDays = null) {
+  if (!seed) return null;
+
+  const min = Number.isFinite(Number(seed.cycleDaysMin)) ? Number(seed.cycleDaysMin) : null;
+  const max = Number.isFinite(Number(seed.cycleDaysMax)) ? Number(seed.cycleDaysMax) : null;
+  if (min === null && max === null) return null;
+
+  const refDate = record?.plantDate || record?.transplantDate;
+  const days =
+    typeof elapsedDays === "number" ? elapsedDays : calculateDaysElapsed(refDate);
+
+  const rangeText =
+    min !== null && max !== null ? `${min}–${max}d` : `${min ?? max}d`;
+
+  if (max !== null && days > max) {
+    return {
+      shortText: `Passou ${rangeText}`,
+      fullText: `Ciclo ${rangeText} (passou da janela)`,
+      state: "overdue"
+    };
+  }
+
+  if (min !== null && days >= min) {
+    return {
+      shortText: `Colher (${rangeText})`,
+      fullText: `Pronta p/ colher (ciclo ${rangeText})`,
+      state: "ready"
+    };
+  }
+
+  const remainingMin = min !== null ? Math.max(0, min - days) : null;
+  const remainingMax = max !== null ? Math.max(0, max - days) : null;
+
+  let remainingLabel = "";
+  if (remainingMin !== null && remainingMax !== null) {
+    remainingLabel =
+      remainingMin === remainingMax
+        ? `~${remainingMin}d`
+        : `~${remainingMin}–${remainingMax}d`;
+  } else {
+    remainingLabel = `~${remainingMin ?? remainingMax}d`;
+  }
+
+  return {
+    shortText: `Colheita ${remainingLabel}`,
+    fullText: `Colheita em ${remainingLabel} (ciclo ${rangeText})`,
+    state: "growing"
+  };
+}
+
+export function getSeedlingWindowText(seed = null, elapsedDays = 0) {
+  if (!seed) return "";
+
+  const gMin = Number.isFinite(Number(seed.germinationDaysMin))
+    ? Number(seed.germinationDaysMin)
+    : null;
+  const gMax = Number.isFinite(Number(seed.germinationDaysMax))
+    ? Number(seed.germinationDaysMax)
+    : null;
+  const tMin = Number.isFinite(Number(seed.transplantDaysMin))
+    ? Number(seed.transplantDaysMin)
+    : null;
+  const tMax = Number.isFinite(Number(seed.transplantDaysMax))
+    ? Number(seed.transplantDaysMax)
+    : null;
+
+  if (tMin !== null || tMax !== null) {
+    const range = tMin !== null && tMax !== null ? `${tMin}–${tMax}d` : `${tMin ?? tMax}d`;
+    if (tMin !== null && elapsedDays >= tMin) {
+      return `Pronta p/ transplante (janela ${range})`;
+    }
+    return `Transplante: ${range}`;
+  }
+
+  if (gMin !== null || gMax !== null) {
+    const range = gMin !== null && gMax !== null ? `${gMin}–${gMax}d` : `${gMin ?? gMax}d`;
+    return `Germinação: ${range}`;
+  }
+
+  return "";
+}

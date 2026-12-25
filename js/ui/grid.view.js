@@ -3,7 +3,10 @@ import {
   generateCoordinates,
   calculateDaysElapsed,
   formatDateBR,
-  groupSimilarRecords
+  groupSimilarRecords,
+  findSeedForRecord,
+  getHarvestEstimate,
+  getSeedlingWindowText
 } from "../services/horta.service.js";
 
 export class GridView {
@@ -25,6 +28,7 @@ export class GridView {
     this.onSelectRecord = onSelectRecord;
     this.onDuplicateRecord = onDuplicateRecord;
     this.onSelectQuadrantList = onSelectQuadrantList;
+    this.seedCatalog = [];
 
     this.templates = {
       summaryCard: document.getElementById("tpl-summary-card"),
@@ -42,8 +46,12 @@ export class GridView {
     return templateEl?.content?.firstElementChild?.cloneNode(true) || null;
   }
 
-  render(bed, activeRecords, allRecords = null) {
+  render(bed, activeRecords, allRecords = null, seedCatalog = null) {
     if (!this.gridEl || !bed) return;
+
+    if (Array.isArray(seedCatalog)) {
+      this.seedCatalog = seedCatalog;
+    }
 
     const summarySource = Array.isArray(allRecords) ? allRecords : activeRecords;
     this.renderSummary(bed, summarySource);
@@ -161,8 +169,11 @@ export class GridView {
       }
       if (mobileMetaSecondaryEl) mobileMetaSecondaryEl.hidden = true;
     } else {
-      const refDate = primary.transplantDate || primary.plantDate;
+      const refDate = primary.plantDate || primary.transplantDate;
       const days = calculateDaysElapsed(refDate);
+      const seed = findSeedForRecord(this.seedCatalog, primary);
+      const harvest = getHarvestEstimate(primary, seed, days);
+
       if (mobileCropEl) {
         mobileCropEl.textContent =
           items.length > 1 ? `${primary.crop} (${items.length})` : primary.crop;
@@ -171,8 +182,11 @@ export class GridView {
         mobileMetaPrimaryEl.textContent = `Plantio: ${formatDateBR(primary.plantDate)} (${days}d)`;
       }
       if (mobileMetaSecondaryEl) {
-        mobileMetaSecondaryEl.textContent =
+        const methodLabel =
           primary.method === "sementeira" ? "Sementeira" : "Direto no canteiro";
+        mobileMetaSecondaryEl.textContent = harvest
+          ? `${methodLabel} • ${harvest.shortText}`
+          : methodLabel;
       }
     }
 
@@ -206,18 +220,30 @@ export class GridView {
     const rec = group?.sample || groupItems[0] || fallbackRec;
     const count = groupItems.length;
 
-    const recRefDate = rec.transplantDate || rec.plantDate;
+    const recRefDate = rec.plantDate || rec.transplantDate;
     const recDays = calculateDaysElapsed(recRefDate);
     const qtyLabel = `${count} ${count === 1 ? "muda" : "mudas"}`;
 
+    const seed = findSeedForRecord(this.seedCatalog, rec);
+    const harvest = getHarvestEstimate(rec, seed, recDays);
+
     miniEl.classList.add(`quadrant-mini-card--${rec.status}`);
+    if (harvest?.state) {
+      miniEl.classList.add(`quadrant-mini-card--${harvest.state}`);
+    }
     miniEl.dataset.recordIndex = String(idx);
-    miniEl.title = `${rec.crop} — ${qtyLabel} (${recDays}d)`;
+    miniEl.title = harvest
+      ? `${rec.crop} — ${qtyLabel} (${recDays}d) • ${harvest.fullText}`
+      : `${rec.crop} — ${qtyLabel} (${recDays}d)`;
 
     const nameEl = miniEl.querySelector("[data-crop-name]");
     const daysEl = miniEl.querySelector("[data-crop-days]");
     if (nameEl) nameEl.textContent = rec.crop;
-    if (daysEl) daysEl.textContent = `${qtyLabel} • ${recDays}d`;
+    if (daysEl) {
+      daysEl.textContent = harvest
+        ? `${qtyLabel} • ${recDays}d • ${harvest.shortText}`
+        : `${qtyLabel} • ${recDays}d`;
+    }
 
     const openItem = (ev) => {
       ev.stopPropagation();
@@ -295,6 +321,15 @@ export class GridView {
     this.seedlingListEl.replaceChildren(fragment);
   }
 
+  _formatSeedlingMeta(sample, days) {
+    const base = `Plantio: ${formatDateBR(sample.plantDate)} (${days}d)`;
+    const seed = findSeedForRecord(this.seedCatalog, sample);
+    const windowText = getSeedlingWindowText(seed, days);
+    const harvest = getHarvestEstimate(sample, seed, days);
+    const extras = [windowText, harvest?.shortText].filter(Boolean);
+    return extras.length ? `${base} • ${extras.join(" • ")}` : base;
+  }
+
   _buildSingleSeedlingCard(sample, days, openSingle, triggerDuplicate) {
     const box = this._cloneTemplate(this.templates.seedlingSingle);
     if (!box) return null;
@@ -302,7 +337,7 @@ export class GridView {
     const cropEl = box.querySelector("[data-seedling-crop]");
     const metaEl = box.querySelector("[data-seedling-meta]");
     if (cropEl) cropEl.textContent = sample.crop;
-    if (metaEl) metaEl.textContent = `Plantio: ${formatDateBR(sample.plantDate)} (${days}d)`;
+    if (metaEl) metaEl.textContent = this._formatSeedlingMeta(sample, days);
 
     box.querySelector('[data-action="manage"]')?.addEventListener("click", () => openSingle(sample));
     box.querySelector('[data-action="duplicate"]')?.addEventListener("click", () => triggerDuplicate(sample));
@@ -321,7 +356,7 @@ export class GridView {
 
     if (cropEl) cropEl.textContent = sample.crop;
     if (countEl) countEl.textContent = `${items.length} mudas`;
-    if (metaEl) metaEl.textContent = `Plantio: ${formatDateBR(sample.plantDate)} (${days}d)`;
+    if (metaEl) metaEl.textContent = this._formatSeedlingMeta(sample, days);
     if (summaryEl) summaryEl.textContent = `Ver todas as ${items.length} unidades`;
 
     box.querySelector('[data-action="first"]')?.addEventListener("click", () => openSingle(items[0]));
